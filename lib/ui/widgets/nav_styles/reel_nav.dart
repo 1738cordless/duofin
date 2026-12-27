@@ -17,18 +17,18 @@ class _SlotSpec {
 
 // Per distance from the focus window, in points of a 720 point tall screen.
 const _tvSlots = [
-  _SlotSpec(0, 44, 1, 1),
-  _SlotSpec(76, 32, 0.74, 0.66),
-  _SlotSpec(136, 22, 0.58, 0.36),
-  _SlotSpec(184, 14, 0.48, 0.16),
+  _SlotSpec(0, 40, 1, 1),
+  _SlotSpec(74, 30, 0.74, 0.62),
+  _SlotSpec(132, 22, 0.58, 0.34),
+  _SlotSpec(180, 16, 0.48, 0.14),
 ];
 
 const _phoneSlots = [
-  _SlotSpec(0, 34, 1, 1),
-  _SlotSpec(66, 26, 0.76, 0.66),
-  _SlotSpec(118, 20, 0.62, 0.38),
-  _SlotSpec(160, 14, 0.50, 0.18),
-  _SlotSpec(194, 10, 0.42, 0.08),
+  _SlotSpec(0, 32, 1, 1),
+  _SlotSpec(64, 24, 0.76, 0.62),
+  _SlotSpec(114, 18, 0.62, 0.34),
+  _SlotSpec(154, 14, 0.50, 0.16),
+  _SlotSpec(188, 10, 0.42, 0.06),
 ];
 
 class ReelSlot {
@@ -75,9 +75,9 @@ List<ReelSlot> reelSlots(int center, int count, {bool phone = false}) {
   ];
 }
 
-/// The Reel sidebar. At rest it's the current section's icon on the left
-/// edge, and open it's a wheel of destinations that turns through a fixed
-/// focus window.
+/// The Reel sidebar. On handhelds it stays completely out of the way at rest
+/// and slides out smoothly as a solid, focused wheel when opened via Select or
+/// the left edge.
 class ReelNav extends StatefulWidget {
   const ReelNav({
     super.key,
@@ -109,7 +109,7 @@ class ReelNav extends StatefulWidget {
   final String openLabel;
   final String? hint;
 
-  /// Shown beside the phone menu pill on pages that can go back.
+  /// Shown on phone sub-pages that can go back.
   final VoidCallback? onBack;
 
   /// Whether the rest trigger is highlighted by controller/keyboard focus.
@@ -123,11 +123,56 @@ class ReelNav extends StatefulWidget {
   State<ReelNav> createState() => _ReelNavState();
 }
 
-class _ReelNavState extends State<ReelNav> {
+class _ReelNavState extends State<ReelNav> with SingleTickerProviderStateMixin {
   double _drag = 0;
   DateTime _lastWheel = DateTime.fromMillisecondsSinceEpoch(0);
+  late final AnimationController _openController;
+  late final CurvedAnimation _openCurve;
 
-  static const _duration = AppMotion.normal;
+  static const _turnDuration = AppMotion.normal;
+
+  @override
+  void initState() {
+    super.initState();
+    _openController = AnimationController(
+      vsync: this,
+      value: widget.open ? 1.0 : 0.0,
+      duration: const Duration(milliseconds: 260),
+      reverseDuration: const Duration(milliseconds: 190),
+    );
+    _openCurve = CurvedAnimation(
+      parent: _openController,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+    _openController.addStatusListener(_onOpenStatusChanged);
+  }
+
+  void _onOpenStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void didUpdateWidget(ReelNav oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.open != oldWidget.open) {
+      if (widget.open) {
+        _openController.forward();
+      } else {
+        _openController.reverse();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _openController.removeStatusListener(_onOpenStatusChanged);
+    _openCurve.dispose();
+    _openController.dispose();
+    super.dispose();
+  }
 
   void _onWheel(PointerSignalEvent event) {
     if (event is! PointerScrollEvent || event.scrollDelta.dy == 0) return;
@@ -154,95 +199,43 @@ class _ReelNavState extends State<ReelNav> {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final s = navStyleScale(size, phone: widget.phone);
-    return widget.open ? _buildOpen(size, s) : _buildRest(size, s);
+    final showOverlay = widget.open || !_openController.isDismissed;
+    if (!showOverlay) {
+      return _buildRest(size, s);
+    }
+    return Stack(
+      children: [
+        if (!widget.open) _buildRest(size, s),
+        IgnorePointer(
+          ignoring: !widget.open,
+          child: _buildAnimatedOpen(size, s),
+        ),
+      ],
+    );
   }
 
   Widget _buildRest(Size size, double s) {
-    final entries = widget.entries;
-    final current = entries.isEmpty
-        ? null
-        : entries[currentNavEntryIndex(entries)];
-    final accent = AppColorScheme.accent;
-    final lit = widget.restFocused;
-
     if (widget.phone) {
+      final onBack = widget.onBack;
+      if (onBack == null) return const SizedBox.shrink();
       final top = MediaQuery.paddingOf(context).top;
       return Stack(
         children: [
           Positioned(
             top: top + 8,
             left: 8,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Semantics(
-                  button: true,
-                  label: widget.openLabel,
-                  child: GestureDetector(
-                    onTap: widget.onOpen,
-                    child: AnimatedContainer(
-                      duration: AppMotion.fast,
-                      curve: AppMotion.enterCurve,
-                      height: 40,
-                      padding: const EdgeInsets.fromLTRB(11, 0, 10, 0),
-                      decoration: BoxDecoration(
-                        color: lit
-                            ? accent.withValues(alpha: 0.28)
-                            : const Color(0xB80E1016),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: lit
-                              ? accent
-                              : Colors.white.withValues(alpha: 0.16),
-                          width: lit ? 1.8 : 1.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: lit
-                                ? accent.withValues(alpha: 0.35)
-                                : Colors.black.withValues(alpha: 0.32),
-                            blurRadius: lit ? 14 : 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (current != null) ...[
-                            current.buildIcon(20, Colors.white),
-                            const SizedBox(width: 7),
-                            Text(
-                              current.label,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: -0.1,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          Icon(
-                            Icons.unfold_more_rounded,
-                            size: 18,
-                            color: lit
-                                ? accent
-                                : Colors.white.withValues(alpha: 0.65),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                if (widget.onBack case final onBack?)
-                  navPhoneBackButton(onBack),
-              ],
-            ),
+            child: navPhoneBackButton(onBack),
           ),
         ],
       );
     }
+
+    final entries = widget.entries;
+    final current = entries.isEmpty
+        ? null
+        : entries[currentNavEntryIndex(entries)];
+    final accent = AppColorScheme.accent;
+    final lit = widget.restFocused;
 
     Widget dot(double alpha) => AnimatedContainer(
       duration: AppMotion.fast,
@@ -267,9 +260,9 @@ class _ReelNavState extends State<ReelNav> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                dot(0.2),
-                dot(0.36),
-                dot(0.56),
+                dot(0.18),
+                dot(0.32),
+                dot(0.5),
                 Semantics(
                   button: true,
                   label: widget.openLabel,
@@ -285,23 +278,15 @@ class _ReelNavState extends State<ReelNav> {
                         margin: EdgeInsets.symmetric(vertical: 5 * s),
                         decoration: BoxDecoration(
                           color: lit
-                              ? accent.withValues(alpha: 0.28)
-                              : Colors.white.withValues(alpha: 0.14),
+                              ? const Color(0xFF1F2430)
+                              : const Color(0xCC12151D),
                           shape: BoxShape.circle,
                           border: Border.all(
                             color: lit
                                 ? accent
-                                : Colors.white.withValues(alpha: 0.18),
-                            width: lit ? 2.0 : 1.0,
+                                : Colors.white.withValues(alpha: 0.14),
+                            width: lit ? 1.8 : 1.0,
                           ),
-                          boxShadow: lit
-                              ? [
-                                  BoxShadow(
-                                    color: accent.withValues(alpha: 0.42),
-                                    blurRadius: 16 * s,
-                                  ),
-                                ]
-                              : null,
                         ),
                         alignment: Alignment.center,
                         child: current?.buildIcon(24 * s, Colors.white),
@@ -309,9 +294,9 @@ class _ReelNavState extends State<ReelNav> {
                     ),
                   ),
                 ),
-                dot(0.56),
-                dot(0.36),
-                dot(0.2),
+                dot(0.5),
+                dot(0.32),
+                dot(0.18),
               ],
             ),
           ),
@@ -320,7 +305,7 @@ class _ReelNavState extends State<ReelNav> {
     );
   }
 
-  Widget _buildOpen(Size size, double s) {
+  Widget _buildAnimatedOpen(Size size, double s) {
     final phone = widget.phone;
     final entries = widget.entries;
     final compactHeight = size.height < 560;
@@ -329,16 +314,17 @@ class _ReelNavState extends State<ReelNav> {
         : size.height * 0.5;
     final accent = AppColorScheme.accent;
     final slots = reelSlots(widget.center, entries.length, phone: phone);
-    final itemHeight = (phone ? 54.0 : 60.0) * s;
-    final iconSize = (phone ? 28.0 : 32.0) * s;
-    final fontSize = (phone ? 24.0 : 30.0) * s;
-    final halfWindow = (phone ? 31.0 : 37.0) * s;
+    final itemHeight = (phone ? 54.0 : 58.0) * s;
+    final iconSize = (phone ? 26.0 : 30.0) * s;
+    final fontSize = (phone ? 23.0 : 28.0) * s;
+    final halfWindow = (phone ? 30.0 : 35.0) * s;
     final windowLeft = (phone ? 14.0 : 18.0) * s;
-    final windowWidth = math.min(
-      (phone ? 330.0 : 430.0) * s,
-      math.max(200.0, size.width - windowLeft - 18.0),
+    final panelWidth = math.min(
+      (phone ? 350.0 : 440.0) * s,
+      math.max(240.0, size.width * (phone ? 0.78 : 0.46)),
     );
-    final maxItemWidth = math.max(140.0, windowWidth - 28 * s);
+    final windowWidth = math.max(180.0, panelWidth - windowLeft * 2);
+    final maxItemWidth = math.max(130.0, windowWidth - 28 * s);
     final topInset = MediaQuery.paddingOf(context).top;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
 
@@ -346,7 +332,7 @@ class _ReelNavState extends State<ReelNav> {
       for (final slot in slots)
         AnimatedPositioned(
           key: ValueKey(slot.absolute),
-          duration: _duration,
+          duration: _turnDuration,
           curve: AppMotion.enterCurve,
           left: slot.x * s,
           top: windowY + slot.dy * s - itemHeight / 2,
@@ -358,11 +344,11 @@ class _ReelNavState extends State<ReelNav> {
                   ? widget.onSelect
                   : () => widget.onTurn(slot.distance),
               child: AnimatedOpacity(
-                duration: _duration,
+                duration: _turnDuration,
                 curve: AppMotion.enterCurve,
                 opacity: slot.opacity,
                 child: AnimatedScale(
-                  duration: _duration,
+                  duration: _turnDuration,
                   curve: AppMotion.enterCurve,
                   scale: slot.scale,
                   alignment: Alignment.centerLeft,
@@ -384,25 +370,139 @@ class _ReelNavState extends State<ReelNav> {
     ];
 
     Widget chevron(IconData icon, int delta, double top) => Positioned(
-      left: 44 * s,
+      left: 42 * s,
       top: top,
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           onTap: () => widget.onTurn(delta),
           child: Container(
-            width: 34 * s,
-            height: 34 * s,
+            width: 32 * s,
+            height: 32 * s,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.06),
               shape: BoxShape.circle,
             ),
             child: Icon(
               icon,
-              size: 24 * s,
-              color: Colors.white.withValues(alpha: 0.55),
+              size: 22 * s,
+              color: Colors.white.withValues(alpha: 0.5),
             ),
           ),
+        ),
+      ),
+    );
+
+    final panel = SizedBox(
+      width: panelWidth,
+      height: size.height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: const Color(0xF710131A),
+          borderRadius: BorderRadius.horizontal(
+            right: Radius.circular((phone ? 22 : 24) * s),
+          ),
+          border: Border(
+            right: BorderSide(
+              color: Colors.white.withValues(alpha: 0.09),
+              width: 1,
+            ),
+          ),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0xB3000000),
+              blurRadius: 36,
+              offset: Offset(12, 0),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            // Solid, refined focus selection pill (no neon bloom)
+            Positioned(
+              left: windowLeft,
+              top: windowY - halfWindow,
+              width: windowWidth,
+              height: halfWindow * 2,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1D222E),
+                    borderRadius: BorderRadius.circular(14 * s),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.11),
+                      width: 1,
+                    ),
+                  ),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 3.5 * s,
+                      height: 26 * s,
+                      margin: EdgeInsets.only(left: 7 * s),
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(3 * s),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (!phone && !compactHeight) ...[
+              chevron(Icons.expand_less_rounded, -1, windowY - 238 * s),
+              chevron(Icons.expand_more_rounded, 1, windowY + 206 * s),
+            ],
+            ...items,
+            if (phone)
+              Positioned(
+                top: topInset + 10,
+                right: 12,
+                child: GestureDetector(
+                  onTap: widget.onClose,
+                  child: Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.08),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.10),
+                      ),
+                    ),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 19,
+                      color: Colors.white.withValues(alpha: 0.82),
+                    ),
+                  ),
+                ),
+              ),
+            if (widget.controllerMode || !phone)
+              Positioned(
+                left: windowLeft,
+                bottom: bottomInset + (compactHeight ? 12 : 20),
+                child: IgnorePointer(
+                  child: _ReelControllerHint(scale: s),
+                ),
+              )
+            else if (phone && widget.hint != null)
+              Positioned(
+                left: windowLeft,
+                right: windowLeft,
+                bottom: bottomInset + (compactHeight ? 14 : 24),
+                child: IgnorePointer(
+                  child: Text(
+                    widget.hint!,
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.white.withValues(alpha: 0.48),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
@@ -415,180 +515,42 @@ class _ReelNavState extends State<ReelNav> {
         child: GestureDetector(
           onVerticalDragUpdate: _onDrag,
           onVerticalDragEnd: (_) => _drag = 0,
-          child: Stack(
-            children: [
-              // Subtle cinematic scrim over background content
-              Positioned.fill(
-                child: GestureDetector(
-                  onTap: widget.onClose,
-                  child: ColoredBox(
-                    color: Colors.black.withValues(alpha: phone ? 0.52 : 0.36),
-                  ),
-                ),
-              ),
-              // Rich horizontal vignette backdrop
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: phone
-                    ? math.min(size.width, windowWidth + 120)
-                    : math.min(size.width, 560 * s),
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: phone
-                            ? const [
-                                Color(0xFA07090F),
-                                Color(0xEB07090F),
-                                Color(0x8A07090F),
-                                Color(0x0007090F),
-                              ]
-                            : const [
-                                Color(0xFA07090F),
-                                Color(0xE807090F),
-                                Color(0x6607090F),
-                                Color(0x0007090F),
-                              ],
-                        stops: phone
-                            ? const [0.0, 0.54, 0.82, 1.0]
-                            : const [0.0, 0.48, 0.78, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Soft ambient accent bloom behind the illuminated focus window
-              Positioned(
-                left: -40 * s,
-                top: windowY - 120 * s,
-                width: windowWidth + 120 * s,
-                height: 240 * s,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(-0.55, 0),
-                        radius: 0.9,
-                        colors: [
-                          accent.withValues(alpha: 0.22),
-                          accent.withValues(alpha: 0.06),
-                          Colors.transparent,
-                        ],
-                        stops: const [0.0, 0.52, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              // Illuminated focus window pill
-              Positioned(
-                left: windowLeft,
-                top: windowY - halfWindow,
-                width: windowWidth,
-                height: halfWindow * 2,
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18 * s),
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          accent.withValues(alpha: 0.20),
-                          Colors.white.withValues(alpha: 0.09),
-                          Colors.white.withValues(alpha: 0.02),
-                        ],
-                        stops: const [0.0, 0.45, 1.0],
-                      ),
-                      border: Border.all(
-                        color: accent.withValues(alpha: 0.55),
-                        width: 1.4,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: accent.withValues(alpha: 0.22),
-                          blurRadius: 24 * s,
-                          spreadRadius: 1,
-                        ),
-                      ],
-                    ),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: Container(
-                        width: 4 * s,
-                        height: 28 * s,
-                        margin: EdgeInsets.only(left: 7 * s),
-                        decoration: BoxDecoration(
-                          color: accent,
-                          borderRadius: BorderRadius.circular(4 * s),
-                          boxShadow: [
-                            BoxShadow(
-                              color: accent.withValues(alpha: 0.75),
-                              blurRadius: 10 * s,
-                            ),
-                          ],
+          child: AnimatedBuilder(
+            animation: _openCurve,
+            builder: (context, child) {
+              final t = _openCurve.value;
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: widget.onClose,
+                      child: ColoredBox(
+                        color: Colors.black.withValues(
+                          alpha: (phone ? 0.58 : 0.46) * t,
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              if (!phone && !compactHeight) ...[
-                chevron(Icons.expand_less_rounded, -1, windowY - 244 * s),
-                chevron(Icons.expand_more_rounded, 1, windowY + 210 * s),
-              ],
-              ...items,
-              if (phone)
-                Positioned(
-                  top: topInset + 8,
-                  right: 12,
-                  child: GestureDetector(
-                    onTap: widget.onClose,
-                    child: Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.14),
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: Opacity(
+                      opacity: t.clamp(0.0, 1.0),
+                      child: Transform.translate(
+                        offset: Offset(-panelWidth * 0.24 * (1 - t), 0),
+                        child: Transform.scale(
+                          scale: 0.965 + 0.035 * t,
+                          alignment: Alignment.centerLeft,
+                          child: child,
                         ),
                       ),
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 20,
-                        color: Colors.white.withValues(alpha: 0.88),
-                      ),
                     ),
                   ),
-                ),
-              if (widget.controllerMode || !phone)
-                Positioned(
-                  left: windowLeft,
-                  bottom: bottomInset + (compactHeight ? 12 : 20),
-                  child: IgnorePointer(
-                    child: _ReelControllerHint(accent: accent, scale: s),
-                  ),
-                )
-              else if (phone && widget.hint != null)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: bottomInset + (compactHeight ? 14 : 26),
-                  child: IgnorePointer(
-                    child: Text(
-                      widget.hint!,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.white.withValues(alpha: 0.55),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+                ],
+              );
+            },
+            child: RepaintBoundary(child: panel),
           ),
         ),
       ),
@@ -597,9 +559,8 @@ class _ReelNavState extends State<ReelNav> {
 }
 
 class _ReelControllerHint extends StatelessWidget {
-  const _ReelControllerHint({required this.accent, required this.scale});
+  const _ReelControllerHint({required this.scale});
 
-  final Color accent;
   final double scale;
 
   Widget _badge(String keycap, String label) {
@@ -612,15 +573,15 @@ class _ReelControllerHint extends StatelessWidget {
             vertical: 2 * scale,
           ),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.14),
-            borderRadius: BorderRadius.circular(6 * scale),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+            color: Colors.white.withValues(alpha: 0.11),
+            borderRadius: BorderRadius.circular(5 * scale),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
           ),
           child: Text(
             keycap,
             style: TextStyle(
               color: Colors.white,
-              fontSize: 11 * scale,
+              fontSize: 10.5 * scale,
               fontWeight: FontWeight.w700,
               decoration: TextDecoration.none,
             ),
@@ -630,8 +591,8 @@ class _ReelControllerHint extends StatelessWidget {
         Text(
           label,
           style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.68),
-            fontSize: 11.5 * scale,
+            color: Colors.white.withValues(alpha: 0.62),
+            fontSize: 11 * scale,
             fontWeight: FontWeight.w500,
             decoration: TextDecoration.none,
           ),
@@ -644,21 +605,21 @@ class _ReelControllerHint extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: 12 * scale,
+        horizontal: 10 * scale,
         vertical: 6 * scale,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xA60B0D14),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        color: const Color(0xFF171B24),
+        borderRadius: BorderRadius.circular(10 * scale),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           _badge('↑↓', 'Spin'),
-          SizedBox(width: 12 * scale),
+          SizedBox(width: 10 * scale),
           _badge('A', 'Open'),
-          SizedBox(width: 12 * scale),
+          SizedBox(width: 10 * scale),
           _badge('B / Select', 'Close'),
         ],
       ),
@@ -685,7 +646,7 @@ class _ReelItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final iconColor = inWindow
         ? Colors.white
-        : Colors.white.withValues(alpha: 0.85);
+        : Colors.white.withValues(alpha: 0.80);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -696,9 +657,9 @@ class _ReelItem extends StatelessWidget {
           height: iconSize + (inWindow ? 8 : 0),
           decoration: BoxDecoration(
             color: inWindow
-                ? accent.withValues(alpha: 0.22)
+                ? Colors.white.withValues(alpha: 0.08)
                 : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(9),
           ),
           child: Center(child: entry.buildIcon(iconSize, iconColor)),
         ),
@@ -714,22 +675,14 @@ class _ReelItem extends StatelessWidget {
               fontWeight: inWindow ? FontWeight.w700 : FontWeight.w500,
               letterSpacing: -0.015 * fontSize,
               decoration: TextDecoration.none,
-              shadows: inWindow
-                  ? [
-                      Shadow(
-                        color: accent.withValues(alpha: 0.35),
-                        blurRadius: 12,
-                      ),
-                    ]
-                  : null,
             ),
           ),
         ),
         if (entry.badge > 0) ...[
           SizedBox(width: fontSize * 0.28),
           Container(
-            width: fontSize * 0.28,
-            height: fontSize * 0.28,
+            width: fontSize * 0.26,
+            height: fontSize * 0.26,
             decoration: const BoxDecoration(
               color: Color(0xFFE53935),
               shape: BoxShape.circle,
@@ -737,19 +690,13 @@ class _ReelItem extends StatelessWidget {
           ),
         ],
         if (entry.current) ...[
-          SizedBox(width: fontSize * 0.32),
+          SizedBox(width: fontSize * 0.30),
           Container(
-            width: fontSize * 0.26,
-            height: fontSize * 0.26,
+            width: fontSize * 0.24,
+            height: fontSize * 0.24,
             decoration: BoxDecoration(
               color: accent,
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.65),
-                  blurRadius: 8,
-                ),
-              ],
             ),
           ),
         ],

@@ -19,6 +19,7 @@ enum GamepadNavKey {
   rightTrigger,
   start,
   view,
+  rightThumb,
 }
 
 /// Translates gamepad input into real key events and pushes them through
@@ -61,6 +62,7 @@ class GamepadKeySynthesizer {
     GamepadNavKey.rightTrigger: LogicalKeyboardKey.gameButtonRight2,
     GamepadNavKey.start: LogicalKeyboardKey.gameButtonStart,
     GamepadNavKey.view: LogicalKeyboardKey.gameButtonSelect,
+    GamepadNavKey.rightThumb: LogicalKeyboardKey.gameButtonThumbRight,
   };
 
   /// Whether [key] came from this class rather than a real keyboard.

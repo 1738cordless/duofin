@@ -189,41 +189,39 @@ void main() {
   });
 
   group('off TV', () {
-    testWidgets('fades the button in once scrolled and returns on tap', (
+    testWidgets('shows no floating arrow and returns to top on right-stick click (R3)', (
       tester,
     ) async {
       final controller = await _pumpWrapper(tester);
 
-      double opacity() =>
-          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
-      expect(opacity(), 0.0);
-
       controller.jumpTo(500);
       await tester.pumpAndSettle();
-      expect(opacity(), 1.0);
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonThumbRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonThumbRight);
       await tester.pumpAndSettle();
 
       expect(controller.offset, 0);
-      expect(opacity(), 0.0);
     });
 
-    testWidgets('points left for a horizontal grid', (tester) async {
-      final controller = await _pumpWrapper(tester, axis: Axis.horizontal);
+    testWidgets('ignores R3 while another route covers it', (tester) async {
+      final navigator = GlobalKey<NavigatorState>();
+      final controller = await _pumpWrapper(tester, navigatorKey: navigator);
+
       controller.jumpTo(500);
+      await tester.pump();
+
+      navigator.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const Scaffold()),
+      );
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
-      expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
-    });
-
-    testWidgets('carries a label for assistive tech', (tester) async {
-      final controller = await _pumpWrapper(tester);
-      controller.jumpTo(500);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonThumbRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonThumbRight);
       await tester.pumpAndSettle();
-
-      expect(find.bySemanticsLabel('Scroll to top'), findsAtLeastNWidgets(1));
+      expect(controller.offset, 500);
     });
 
     testWidgets('registers no back handler', (tester) async {
@@ -285,7 +283,7 @@ void main() {
   });
 
   group('driven by a notifier instead of a controller', () {
-    testWidgets('follows the notifier and calls back on return', (
+    testWidgets('follows the notifier and calls back on right-stick click', (
       tester,
     ) async {
       final isAtStart = ValueNotifier<bool>(true);
@@ -303,15 +301,18 @@ void main() {
       );
       await tester.pump();
 
-      double opacity() =>
-          tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
-      expect(opacity(), 0.0);
+      // At start, R3 does nothing.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonThumbRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonThumbRight);
+      await tester.pump();
+      expect(returned, 0);
 
       isAtStart.value = false;
-      await tester.pumpAndSettle();
-      expect(opacity(), 1.0);
+      await tester.pump();
+      expect(find.byIcon(Icons.arrow_upward_rounded), findsNothing);
 
-      await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonThumbRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonThumbRight);
       await tester.pumpAndSettle();
 
       // The screen owns the scrolling, so all this does is ask.

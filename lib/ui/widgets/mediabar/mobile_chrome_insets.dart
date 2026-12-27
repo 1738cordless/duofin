@@ -28,7 +28,10 @@ EdgeInsets mobileChromeInsets(
       top: statusBar + TopToolbar.heightFor(context),
     ),
     NavbarPosition.left => EdgeInsets.only(
-      top: statusBar + LeftSidebar.mobileMenuExtent,
+      top: statusBar +
+          (prefs.get(UserPreferences.sidebarStyle) == SidebarStyle.reel
+              ? 0
+              : LeftSidebar.mobileMenuExtent),
     ),
     NavbarPosition.bottom => EdgeInsets.only(
       top: statusBar,

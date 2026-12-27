@@ -1,28 +1,22 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:moonfin_design/moonfin_design.dart';
+import 'package:flutter/services.dart';
 
-import '../../l10n/app_localizations.dart';
+import '../../util/focus/dpad_keys.dart';
 import '../../util/platform_detection.dart';
 import '../navigation/route_lifecycle_observer.dart';
-import 'bottom_nav/bottom_navbar.dart';
+import 'left_sidebar.dart';
 import 'overlay_sheet.dart';
+import 'settings/settings_panel.dart';
 
 const _kScrolledAwayThreshold = 20.0;
 
 /// Sends a scrolled screen back to its start.
 ///
-/// On TV the remote's Back key does it, through [InlineBackInterceptor], and
-/// only once the screen has actually been scrolled. Everywhere else a floating
-/// button fades in over the lower right corner.
-///
-/// Wrap the scrolling body, not the whole screen, so the button lands above
-/// any bottom chrome the screen draws rather than on top of it.
-///
-/// A screen with one scroll view hands over its [scrollController] and lets
-/// this drive it. A screen where the start means more than an offset, like the
-/// home rows where focus also has to come back up, reports its own state
-/// through [isAtStart] and does the returning itself in [onReturn].
+/// Clicking in the right thumbstick (R3 / [LogicalKeyboardKey.gameButtonThumbRight])
+/// smoothly scrolls back to the top on any platform with a controller. On TV,
+/// Back also returns to the top through [InlineBackInterceptor]. No floating
+/// arrow button is drawn over the content.
 class QuickReturnWrapper extends StatefulWidget {
   const QuickReturnWrapper({
     super.key,
@@ -70,6 +64,7 @@ class _QuickReturnWrapperState extends State<QuickReturnWrapper>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
     widget.scrollController?.addListener(_updateScrollState);
     widget.isAtStart?.addListener(_updateScrollState);
     WidgetsBinding.instance.addPostFrameCallback((_) => _updateScrollState());
@@ -107,12 +102,27 @@ class _QuickReturnWrapperState extends State<QuickReturnWrapper>
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     WidgetsBinding.instance.removeObserver(this);
     _unregisterInterceptor();
     if (_observedRoute != null) routeLifecycleObserver.unsubscribe(this);
     widget.scrollController?.removeListener(_updateScrollState);
     widget.isAtStart?.removeListener(_updateScrollState);
     super.dispose();
+  }
+
+  bool _onHardwareKey(KeyEvent event) {
+    if (!mounted || !_routeIsOnTop || !_isScrolledAway) return false;
+    if (event is! KeyDownEvent || !event.logicalKey.isRightThumbClick) {
+      return false;
+    }
+    if (SettingsPanel.isOpenNotifier.value ||
+        OverlaySheetController.hasOpenSheet ||
+        LeftSidebar.isFocusedNotifier.value) {
+      return false;
+    }
+    _returnToStart();
+    return true;
   }
 
   // The handler sits on a stack the whole app reads, so a screen that is no
@@ -199,123 +209,5 @@ class _QuickReturnWrapperState extends State<QuickReturnWrapper>
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (PlatformDetection.isTV) return widget.child;
-
-    // Only screens that really show the bottom navbar have the scope, and its
-    // height already counts the system inset.
-    final barInset =
-        widget.hideNavbar ? null : BottomNavInsetScope.maybeOf(context);
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.child,
-        Positioned(
-          right: 24,
-          bottom: barInset != null ? barInset + 12 : 24,
-          child: SafeArea(
-            bottom: barInset == null,
-            child: AnimatedOpacity(
-              opacity: _isScrolledAway ? 1.0 : 0.0,
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              child: AnimatedScale(
-                scale: _isScrolledAway ? 1.0 : 0.8,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutCubic,
-                child: IgnorePointer(
-                  ignoring: !_isScrolledAway,
-                  child: ExcludeFocus(
-                    excluding: !_isScrolledAway,
-                    child: _QuickReturnButton(
-                      onPressed: _returnToStart,
-                      scrollDirection: widget.scrollDirection,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _QuickReturnButton extends StatefulWidget {
-  const _QuickReturnButton({
-    required this.onPressed,
-    required this.scrollDirection,
-  });
-
-  final VoidCallback onPressed;
-  final Axis scrollDirection;
-
-  @override
-  State<_QuickReturnButton> createState() => _QuickReturnButtonState();
-}
-
-class _QuickReturnButtonState extends State<_QuickReturnButton> {
-  bool _hovered = false;
-  bool _focused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final accent = AppColorScheme.accent;
-    final isHorizontal = widget.scrollDirection == Axis.horizontal;
-    final isActive = _hovered || _focused;
-
-    return Tooltip(
-      message: isHorizontal ? l10n.scrollLeft : l10n.scrollToTop,
-      child: Semantics(
-        button: true,
-        label: isHorizontal ? l10n.scrollLeft : l10n.scrollToTop,
-        child: MouseRegion(
-          onEnter: (_) => setState(() => _hovered = true),
-          onExit: (_) => setState(() => _hovered = false),
-          cursor: SystemMouseCursors.click,
-          // The button floats over whatever the screen draws, which isn't
-          // always Material, so it brings its own for InkResponse to ink on.
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkResponse(
-              onTap: widget.onPressed,
-              onFocusChange: (focused) => setState(() => _focused = focused),
-              radius: 24,
-              customBorder: const CircleBorder(),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                curve: Curves.easeOutCubic,
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: isActive ? accent : Colors.transparent,
-                  border: Border.all(color: accent, width: 2.0),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isActive ? 0.4 : 0.25,
-                      ),
-                      blurRadius: isActive ? 12 : 8,
-                      offset: const Offset(0, 3),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  isHorizontal
-                      ? Icons.arrow_back_rounded
-                      : Icons.arrow_upward_rounded,
-                  color: isActive ? AppColorScheme.onAccent : accent,
-                  size: 24,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => widget.child;
 }

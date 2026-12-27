@@ -278,6 +278,7 @@ class _GamepadNavigationScopeState extends State<GamepadNavigationScope> {
     GamepadButton.rightTrigger => GamepadNavKey.rightTrigger,
     GamepadButton.start => GamepadNavKey.start,
     GamepadButton.back => GamepadNavKey.view,
+    GamepadButton.rightStick => GamepadNavKey.rightThumb,
     _ => null,
   };
 

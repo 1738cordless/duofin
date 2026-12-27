@@ -106,8 +106,11 @@ class HomeRowLook {
     final myMedia =
         row.rowType == HomeRowType.libraryTiles ||
         row.rowType == HomeRowType.libraryTilesSmall;
-    if (kind == HomeRowKind.classic) {
-      // My Media keeps the still thumbnails it had with Modern cards off.
+    final myMediaExplicitModern =
+        myMedia && rows.entryFor(section).type == HomeRowKind.modern;
+    if (kind == HomeRowKind.classic || (myMedia && !myMediaExplicitModern)) {
+      // My Media defaults to horizontal 16:9 thumbnails on both Modern/Carousel
+      // and Classic Home unless the user explicitly selects Modern cards for it.
       if (myMedia && rows.allType != HomeRowKind.classic) {
         return const HomeRowLook(
           modernSpacing: true,

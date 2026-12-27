@@ -85,6 +85,7 @@ extension DpadKeyExtension on LogicalKeyboardKey {
   bool get isRightTrigger => this == LogicalKeyboardKey.gameButtonRight2;
   bool get isStartButton => this == LogicalKeyboardKey.gameButtonStart;
   bool get isSelectButton => this == LogicalKeyboardKey.gameButtonSelect;
+  bool get isRightThumbClick => this == LogicalKeyboardKey.gameButtonThumbRight;
 
   /// 1 pages a viewport forward, -1 back, 0 when the key doesn't page.
   int get pageDirection {

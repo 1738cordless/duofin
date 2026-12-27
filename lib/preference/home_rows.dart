@@ -160,10 +160,14 @@ class HomeRowsSettings {
     return entry.details ?? allDetails;
   }
 
-  ImageType imageTypeFor(HomeSectionConfig section) =>
-      entryFor(section).imageType ??
-      allImageType ??
-      homeRowsDefaultImageType(section.type);
+  ImageType imageTypeFor(HomeSectionConfig section) {
+    final own = entryFor(section).imageType;
+    if (own != null) return own;
+    if (homeRowsMyMediaSections.contains(section.type)) {
+      return ImageType.thumb;
+    }
+    return allImageType ?? homeRowsDefaultImageType(section.type);
+  }
 
   /// All rows with [type], [details] or [imageType] changed. A new image type
   /// clears the one on every row that follows All rows, so they all show it.
@@ -293,8 +297,7 @@ class HomeRowsSettings {
   /// Carousel Home it kept still thumbnails with Modern's spacing, which a
   /// Classic My Media row draws there. It did nothing in a Classic Home.
   HomeRowsSettings _withLegacyMyMedia(bool modernCards) {
-    if (allType == HomeRowKind.classic ||
-        modernCards == legacyModernCardsOnMyMedia) {
+    if (allType == HomeRowKind.classic) {
       return this;
     }
     var result = this;
@@ -304,7 +307,7 @@ class HomeRowsSettings {
       result = result.withRow(
         section,
         HomeRowEntry(
-          type: modernCards ? null : HomeRowKind.classic,
+          type: modernCards ? HomeRowKind.modern : HomeRowKind.classic,
           imageType: row.imageType ?? (modernCards ? null : ImageType.thumb),
         ),
       );

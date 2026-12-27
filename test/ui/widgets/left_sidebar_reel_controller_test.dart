@@ -188,6 +188,9 @@ void main() {
         expect(contentNode.hasFocus, isTrue);
         expect(LeftSidebar.isFocusedNotifier.value, isFalse);
         expect(tester.widget<ReelNav>(find.byType(ReelNav)).open, isFalse);
+        // No floating Home pill or unfold icon at the top of the screen at rest.
+        expect(find.byIcon(Icons.unfold_more_rounded), findsNothing);
+        expect(find.byIcon(Icons.home_rounded), findsNothing);
 
         // Toggle open (the exact hook fired by Select / Start on handhelds).
         expect(NavigationLayout.toggleNavbarFocus(), isTrue);
