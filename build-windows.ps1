@@ -345,7 +345,9 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Root: HKCU; Subkey: "Software\Classes\duofin"; Flags: dontcreatekey uninsdeletekey
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+; Launch the updated app automatically for both interactive and silent installs
+; so an in-app update restarts DuoFin on the new version instead of just exiting.
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait
 "@
 
   Set-Content -Path $IssPath -Value $iss -Encoding UTF8

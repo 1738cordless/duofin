@@ -56,11 +56,11 @@ class MediaCard extends StatefulWidget {
       ? imageHeight * (focusScale - 1)
       : 0;
 
-  /// How far a focused card's ring reaches past its artwork. A grid that clips
-  /// at its top edge needs this on top of [focusHeadroom].
-  static double get focusRingOutset => PlatformDetection.useMobileUi
-      ? 0
-      : _CardImage._focusRingInset * focusScale;
+  /// How far a focused card's ring reaches past its artwork. Every layout
+  /// that clips at an edge needs this on top of [focusHeadroom], including
+  /// Android handhelds where cards scale up just like desktop and TV.
+  static double get focusRingOutset =>
+      _CardImage._focusRingInset * focusScale;
 
   /// The widest decode a card of this shape ever holds, in physical pixels.
   ///
@@ -170,6 +170,12 @@ class MediaCard extends StatefulWidget {
   /// slide down with it.
   final bool focusGrowsDown;
 
+  /// Empty room below the card that stays inside this widget's bounds, so the
+  /// focus ring drawn past the artwork is part of what scrolling reveals.
+  /// Grids without titles use it to stop the ring being clipped at a viewport
+  /// edge; cards with labels already have label height under the artwork.
+  final double bottomFocusClearance;
+
   /// The item behind the subbed/dubbed pill. Set only for standalone items such as
   /// movies, which have no series to inherit a verdict from.
   final String? animeMarkerItemId;
@@ -245,6 +251,7 @@ class MediaCard extends StatefulWidget {
     this.showLabel = true,
     this.classicHomeLabel = false,
     this.focusGrowsDown = false,
+    this.bottomFocusClearance = 0,
     this.animeMarkerItemId,
     this.posterBadgeItemId,
     this.recordingItemId,
@@ -598,6 +605,8 @@ class _MediaCardState extends State<MediaCard> with FocusStateMixin {
                       ),
                     ),
                 ],
+                if (widget.bottomFocusClearance > 0)
+                  SizedBox(height: widget.bottomFocusClearance),
               ],
             );
             if (!widget.focusGrowsDown) return card;

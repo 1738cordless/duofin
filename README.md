@@ -67,15 +67,18 @@ for feature documentation; DuoFin keeps the same screens and settings.
 
 Releases are published at **https://github.com/1738cordless/duofin/releases**.
 Android builds are written to the project's `apks/` folder; the current Android APK is
-`apks/DuoFin.0.1.apk` (version `0.1.0`).
+`apks/DuoFin.0.6.apk` (version `0.6.0`).
 
 | Platform | Asset |
 | --- | --- |
-| Android mobile / handheld / TV | `apks/DuoFin.0.1.apk` |
+| Android mobile / handheld / TV | `apks/DuoFin.<major>.<minor>.apk` (current: `DuoFin.0.6.apk`) |
 | Windows x64 | `DuoFin_Windows_v<version>.exe` |
 | Windows ARM64 | `DuoFin_WindowsARM64_v<version>.exe` |
 
-The in-app updater picks the matching asset from the latest DuoFin release.
+The in-app updater picks the matching asset from the latest DuoFin release. **Settings → About** has
+a **Check for Updates** button; on Android it downloads and installs the new APK through
+Android's PackageInstaller and relaunches DuoFin on the new version once the update finishes
+(`MY_PACKAGE_REPLACED`), and on Windows the installer starts DuoFin again after replacing files.
 
 ## Supported servers
 
@@ -112,8 +115,8 @@ bash build-android.sh
 
 `build-android.sh` / `build-android.ps1` pass `--flavor mobile` and
 `--dart-define=DISTRIBUTION_CHANNEL=apk` so the built APK has the in-app updater enabled.
-Both copy the APK and App Bundle into `apks/`; version `0.1.0` publishes as
-`apks/DuoFin.0.1.apk`.
+Both copy the APK and App Bundle into `apks/`; version `0.6.0` publishes as
+`apks/DuoFin.0.6.apk`.
 `build-windows.ps1` passes `DISTRIBUTION_CHANNEL=windows` and produces
 `DuoFin_Windows_v<version>.exe` from `windows/runner/resources/app_icon.ico`.
 

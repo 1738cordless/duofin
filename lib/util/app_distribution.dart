@@ -63,6 +63,12 @@ class AppDistribution {
         if (!kIsWeb && Platform.isWindows) {
           return DistributionChannel.windows;
         }
+        // A sideloaded Android build without an explicit channel is still an
+        // installable APK, so keep the in-app updater and its About button
+        // available instead of hiding them on unconfigured developer builds.
+        if (!kIsWeb && Platform.isAndroid) {
+          return DistributionChannel.apk;
+        }
         return DistributionChannel.unknown;
     }
   }

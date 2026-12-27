@@ -22,6 +22,7 @@ import 'package:server_core/server_core.dart' hide ImageType;
 import 'package:window_manager/window_manager.dart';
 
 import '../../../data/models/aggregated_item.dart';
+import '../../../data/models/media_bar_slide_item.dart';
 import '../../../data/models/aggregated_library.dart';
 import '../../../data/models/home_row.dart';
 import '../../../data/repositories/mdblist_repository.dart';
@@ -688,12 +689,31 @@ class _HomeShellState extends State<_HomeShell>
                     ValueListenableBuilder<String?>(
                       valueListenable: _selection.backdropUrl,
                       builder: (context, url, _) {
-                        return HomeBackdrop(
-                          url: url,
-                          blurAmount: blurAmount,
-                          style: PlatformDetection.useMobileUi
-                              ? UserPreferences.homeBackdropFullScreen
-                              : backdropStyle,
+                        return ValueListenableBuilder<MediaBarSlideItem?>(
+                          valueListenable: MediaBar.featuredSlide,
+                          builder: (context, featured, _) {
+                            // The MakD bar hides while focus is on the rows, so
+                            // fall back to its featured cover whenever no row
+                            // item owns the backdrop yet. That keeps a single
+                            // full-screen cover under the rows instead of a
+                            // half-scrolled bar art meeting the backdrop at a
+                            // hard line.
+                            final isMakd =
+                                drawnMediaBarMode(
+                                  _userPrefs,
+                                  effective: true,
+                                ) ==
+                                UserPreferences.mediaBarModeMakd;
+                            final resolvedUrl =
+                                url ?? (isMakd ? featured?.backdropUrl : null);
+                            return HomeBackdrop(
+                              url: resolvedUrl,
+                              blurAmount: blurAmount,
+                              style: PlatformDetection.useMobileUi
+                                  ? UserPreferences.homeBackdropFullScreen
+                                  : backdropStyle,
+                            );
+                          },
                         );
                       },
                     ),
@@ -1254,7 +1274,6 @@ class HomeRowListState extends State<HomeRowList>
 
   void _onGlobalFocusChanged() {
     if (!mounted) return;
-    final isMobileUi = PlatformDetection.useMobileUi;
     final primary = FocusManager.instance.primaryFocus;
     final onMediaBar = identical(primary, _mediaBarFocusNode);
     final onSidebar = _isSidebarFocus;
@@ -1287,13 +1306,18 @@ class HomeRowListState extends State<HomeRowList>
     final chromePreviewActive = chromeFocusActive || onSidebar;
     final chromeAudioActive = (chromeFocusActive && !onToolbar) || onSidebar;
 
-    final nextMediaBarVisible = isMobileUi
-        ? true
-        : (_isMediaBarIncluded() && _isBannerMode()) ||
-              onMediaBar ||
-              _holdMediaBarWhileSidebarFocused ||
-              (_verticalNavInFlight && _mediaBarVisible) ||
-              (!onSidebar && _activeFocusedRowIndex == null);
+    // Keep the media bar hidden while focus is on home rows on every
+    // platform. On phones the bar used to stay visible under the scrolling
+    // rows, so a partially scrolled MakD bar showed its own cover above a
+    // hard edge and the focused row's backdrop below it as a second cover.
+    // Hiding the bar leaves a single, full-screen backdrop until focus comes
+    // back to the bar.
+    final nextMediaBarVisible =
+        (_isMediaBarIncluded() && _isBannerMode()) ||
+        onMediaBar ||
+        _holdMediaBarWhileSidebarFocused ||
+        (_verticalNavInFlight && _mediaBarVisible) ||
+        (!onSidebar && _activeFocusedRowIndex == null);
     final chromeChanged =
         _chromeFocusActiveNotifier.value != chromeFocusActive ||
         _chromeAudioActiveNotifier.value != chromeAudioActive;
@@ -4288,8 +4312,7 @@ class HomeRowListState extends State<HomeRowList>
       }
       _scheduleRowPrefetch();
 
-      if (!PlatformDetection.useMobileUi &&
-          _mediaBarVisible &&
+      if (_mediaBarVisible &&
           !_verticalNavInFlight &&
           !_isBannerMode() &&
           !_isAyaMode() &&

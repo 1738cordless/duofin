@@ -269,4 +269,39 @@ void main() {
       expect(grown.height, greaterThan(rest.height));
     });
   });
+
+  group('focus ring clearance', () {
+    test('accounts for the card scale', () {
+      expect(MediaCard.focusRingOutset, greaterThan(0));
+      expect(
+        MediaCard.focusRingOutset,
+        closeTo(5 * MediaCard.focusScale, 0.0001),
+      );
+    });
+
+    testWidgets('title-less cards keep ring room inside their own bounds', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: MediaCard(
+                width: 150,
+                aspectRatio: posterRatio,
+                itemType: 'Movie',
+                showLabel: false,
+                bottomFocusClearance: MediaCard.focusRingOutset + 4,
+                onTap: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final h = tester.getSize(find.byType(MediaCard)).height;
+      expect(h, closeTo(150 / posterRatio + MediaCard.focusRingOutset + 4, 0.5));
+    });
+  });
 }

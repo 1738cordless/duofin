@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -137,6 +138,18 @@ class GamepadKeySynthesizer {
     final physical = PhysicalKeyboardKey(_physicalBase + key.index);
     final logical = _logical[key]!;
     final time = _clock.elapsed;
+    // A light tick on each fresh direction press makes controller focus moves
+    // feel tactile on Android handhelds; repeats stay silent.
+    if (kind == _EventKind.down &&
+        !kIsWeb &&
+        Platform.isAndroid &&
+        (key == GamepadNavKey.up ||
+            key == GamepadNavKey.down ||
+            key == GamepadNavKey.left ||
+            key == GamepadNavKey.right ||
+            key == GamepadNavKey.select)) {
+      unawaited(HapticFeedback.selectionClick());
+    }
     return _dispatch(switch (kind) {
       _EventKind.down => KeyDownEvent(
         physicalKey: physical,

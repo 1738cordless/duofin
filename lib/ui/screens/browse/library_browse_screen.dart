@@ -27,6 +27,7 @@ import '../home/home_row_prefetch.dart';
 import '../../../util/focus/dpad_keys.dart';
 import '../../../util/focus/grid_focus_node_mixin.dart';
 import '../../../util/focus/grid_section_target.dart';
+import '../../../util/focus/scroll_utils.dart';
 import '../../../util/platform_detection.dart';
 import '../../../util/wheel_scroll_controller.dart';
 import '../../navigation/destinations.dart';
@@ -460,7 +461,9 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     final viewportH = position.viewportDimension;
     final current = position.pixels;
     final topPad = geometry.leadingPad;
-    const bottomPad = 52.0;
+    // Keep the focused row clear of the Docked bar and the bottom system
+    // inset, plus a little breathing room below the card's focus ring.
+    final bottomPad = _gridBottomPadding(52.0);
     double target = current;
     if (rowTop - topPad < current) {
       target = rowTop - topPad;
@@ -472,10 +475,35 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     unawaited(
       _scrollController.animateTo(
         target,
-        duration: const Duration(milliseconds: 160),
+        duration: navigationAnimationDuration,
         curve: Curves.easeOutCubic,
       ),
     );
+  }
+
+  /// Scrolls a newly focused grid card fully into view after the focus
+  /// traversal's own ensureVisible pass, so its grown artwork and focus ring
+  /// stay inside the viewport instead of being clipped at an edge.
+  void _scheduleGridReveal({
+    BuildContext? revealContext,
+    required int positionInSection,
+  }) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (revealContext != null) {
+        if (!revealContext.mounted) return;
+        unawaited(
+          Scrollable.ensureVisible(
+            revealContext,
+            alignment: 0.2,
+            duration: navigationAnimationDuration,
+            curve: Curves.easeOutCubic,
+          ),
+        );
+        return;
+      }
+      _scrollToGridRow(positionInSection);
+    });
   }
 
   bool _isJumpingToLetter = false;
@@ -1596,9 +1624,19 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
         }
         final l10n = AppLocalizations.of(context);
         final isMobile = _isCompact(context);
-        final gridPadding = isMobile ? 16.0 : _horizontalPadding;
-        final spacing = cardFocusExpansion && !isMobile
-            ? MediaCard.focusGap(cardWidth)
+        final focusScale = MediaCard.focusScale;
+        final ringOutset = MediaCard.focusRingOutset;
+        // Reserve the focused card's sideways growth and ring on every
+        // platform. Android handhelds scale cards up just like desktop and TV,
+        // so a 16 px edge inset is only enough once this is counted.
+        final horizontalFocusClearance =
+            cardWidth * (focusScale - 1) / 2 + ringOutset + 4.0;
+        final gridPadding = math.max(
+          isMobile ? 16.0 : _horizontalPadding,
+          horizontalFocusClearance,
+        );
+        final spacing = cardFocusExpansion
+            ? math.max(12.0, MediaCard.focusGap(cardWidth))
             : 12.0;
         final minClamp = _vm.imageType == ImageType.banner
             ? (constraints.maxWidth < 600 ? 1 : 2)
@@ -1620,18 +1658,21 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             ? (_hasSubtitles ? 50.0 : 26.0) * desktopTextScale
             : 0.0;
         final imageHeight = cellWidth / ar;
-        final cellHeight = imageHeight + textHeight;
+        // Title-less poster grids keep the space the focus ring needs under
+        // the artwork inside the cell, so ensureVisible reveals it too.
+        final bottomFocusPad = _showCardTitles ? 0.0 : ringOutset + 4.0;
+        final cellHeight = imageHeight + textHeight + bottomFocusPad;
         final childAspectRatio = cellWidth / cellHeight;
         // Artwork scales upward from the bottomCenter anchor, so reserve the full
-        // upward growth in top padding and row spacing so focused cards clear
-        // the filter header and previous row metadata lines.
-        final upwardGrowth = cardFocusExpansion && !isMobile
-            ? (imageHeight * (MediaCard.focusScale - 1))
+        // upward growth plus the ring above it in top padding and row spacing
+        // so focused cards clear the filter header and previous row metadata.
+        final upwardGrowth = cardFocusExpansion
+            ? imageHeight * (focusScale - 1)
             : 0.0;
         final baseRowSpacing = 16.0;
         final rowSpacing = baseRowSpacing + upwardGrowth;
         final baseTopPadding = 18.0;
-        final topPadding = baseTopPadding + upwardGrowth;
+        final topPadding = baseTopPadding + upwardGrowth + ringOutset;
         _gridGeometry = (
           perLine: crossAxisCount,
           lineExtent: cellHeight,
@@ -1734,6 +1775,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                         focusColor: focusColor,
                         watchedBehavior: watchedBehavior,
                         isMobile: isMobile,
+                        bottomFocusClearance: bottomFocusPad,
                         onTvUp: onTvUp,
                         onTvDown: onTvDown,
                       );
@@ -1821,6 +1863,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                       focusColor: focusColor,
                       watchedBehavior: watchedBehavior,
                       isMobile: isMobile,
+                      bottomFocusClearance: bottomFocusPad,
                       onTvUp: focusCard(index - crossAxisCount),
                       // Waits on the last row for the next page. Moving to
                       // the nearest card would change column, as that row is
@@ -1905,6 +1948,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
     required Color focusColor,
     required WatchedIndicatorBehavior watchedBehavior,
     required bool isMobile,
+    double bottomFocusClearance = 0,
     VoidCallback? onCardFocused,
     bool paginateOnEdge = true,
     VoidCallback? onTvUp,
@@ -1932,6 +1976,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
         focusColor: focusColor,
         focusNode: getGridItemFocusNode(index),
         cardFocusExpansion: _prefs.get(UserPreferences.cardFocusExpansion),
+        bottomFocusClearance: bottomFocusClearance,
         isPlayed: item.isPlayed,
         isFavorite: item.isFavorite,
         unplayedCount: _unwatchedCount(item),
@@ -1939,25 +1984,17 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             _hideWatchProgress ? null : _displayPlayedPercentage(item),
         watchedBehavior: watchedBehavior,
         itemType: item.type,
-        onFocus: isMobile
-            ? null
-            : () {
-                _onItemFocused(item);
-                if (onCardFocused != null) {
-                  onCardFocused();
-                } else if (revealContext == null) {
-                  _scrollToGridRow(positionInSection);
-                } else if (revealContext.mounted) {
-                  unawaited(
-                    Scrollable.ensureVisible(
-                      revealContext,
-                      alignment: 0.15,
-                      duration: const Duration(milliseconds: 160),
-                      curve: Curves.easeOutCubic,
-                    ),
-                  );
-                }
-              },
+        onFocus: () {
+          _onItemFocused(item);
+          if (onCardFocused != null) {
+            onCardFocused();
+          } else {
+            _scheduleGridReveal(
+              revealContext: revealContext,
+              positionInSection: positionInSection,
+            );
+          }
+        },
         onHoverStart: isMobile ? null : () => _onItemFocused(item),
         onHoverEnd: isMobile ? null : () => _vm.focused.show(null),
         onKeyEvent: (_, event) {
@@ -2111,7 +2148,6 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
         final isMobile = _isCompact(context);
         final horizPadding = isMobile ? 16.0 : _horizontalPadding;
         final vertPadding = isMobile ? 12.0 : 20.0;
-        final bottomPadding = _gridBottomPadding(vertPadding);
         final ar = _gridBaseAspectRatio();
         final desktopTextScale = MediaQuery.textScalerOf(context).scale(1.0);
         final textHeight = _showCardTitles
@@ -2119,15 +2155,24 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             : 0.0;
 
         final cellWidth = _cardWidth();
-        final spacing = cardFocusExpansion && !isMobile
-            ? MediaCard.focusGap(cellWidth)
+        final focusScale = MediaCard.focusScale;
+        final ringOutset = MediaCard.focusRingOutset;
+        final bottomFocusPad = _showCardTitles ? 0.0 : ringOutset + 4.0;
+        final spacing = cardFocusExpansion
+            ? math.max(12.0, MediaCard.focusGap(cellWidth))
             : 12.0;
         final targetImageHeight = cellWidth / ar;
-        final targetCellHeight = targetImageHeight + textHeight;
+        final upwardGrowth = cardFocusExpansion
+            ? targetImageHeight * (focusScale - 1)
+            : 0.0;
+        final rowGap = spacing + upwardGrowth;
+        final topPad = vertPadding + upwardGrowth + ringOutset;
+        final bottomPadding = _gridBottomPadding(vertPadding + ringOutset + 4.0);
+        final targetCellHeight =
+            targetImageHeight + textHeight + bottomFocusPad;
 
-        final availableHeight =
-            constraints.maxHeight - vertPadding - bottomPadding;
-        final rawRows = (availableHeight + spacing) / (targetCellHeight + spacing);
+        final availableHeight = constraints.maxHeight - topPad - bottomPadding;
+        final rawRows = (availableHeight + rowGap) / (targetCellHeight + rowGap);
         final rowCount = (rawRows >= _kHorizontalRowRoundUpThreshold
                 ? rawRows.round()
                 : rawRows.floor())
@@ -2139,8 +2184,13 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
           actualCellHeight = targetCellHeight;
           actualImageHeight = targetImageHeight;
         } else {
-          actualCellHeight = (availableHeight - (rowCount - 1) * spacing) / rowCount;
-          actualImageHeight = (actualCellHeight - textHeight).clamp(40.0, 1000.0);
+          actualCellHeight =
+              (availableHeight - (rowCount - 1) * rowGap) / rowCount;
+          actualImageHeight =
+              (actualCellHeight - textHeight - bottomFocusPad).clamp(
+                40.0,
+                1000.0,
+              );
         }
         final actualCellWidth = actualImageHeight * ar;
         final childAspectRatio = actualCellHeight / actualCellWidth;
@@ -2172,13 +2222,13 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
             slivers: [
               SliverPadding(
                 padding: EdgeInsets.fromLTRB(
-                  horizPadding, vertPadding, horizPadding, bottomPadding,
+                  horizPadding, topPad, horizPadding, bottomPadding,
                 ),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: rowCount,
                     mainAxisSpacing: spacing,
-                    crossAxisSpacing: spacing,
+                    crossAxisSpacing: rowGap,
                     childAspectRatio: childAspectRatio,
                   ),
                   delegate: SliverChildBuilderDelegate(
@@ -2187,7 +2237,8 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                       // what tells the sliver where the list ends.
                       if (index >= items.length) return null;
                       final item = items[index];
-                      return MediaCard(
+                      return Builder(
+                        builder: (revealContext) => MediaCard(
                         posterBadgeItemId: item.id,
                         recordingItemId: item.id,
                         imageOverlays: mergedServerCountOverlays(context, item),
@@ -2200,6 +2251,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                         focusColor: focusColor,
                         focusNode: getGridItemFocusNode(index),
                         cardFocusExpansion: cardFocusExpansion,
+                        bottomFocusClearance: bottomFocusPad,
                         isPlayed: item.isPlayed,
                         isFavorite: item.isFavorite,
                         unplayedCount: _unwatchedCount(item),
@@ -2208,7 +2260,13 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                             : _displayPlayedPercentage(item),
                         watchedBehavior: watchedBehavior,
                         itemType: item.type,
-                        onFocus: () => _onItemFocused(item),
+                        onFocus: () {
+                          _onItemFocused(item);
+                          _scheduleGridReveal(
+                            revealContext: revealContext,
+                            positionInSection: index,
+                          );
+                        },
                         onHoverStart: () => _onItemFocused(item),
                         onHoverEnd: () => _vm.focused.show(null),
                         onKeyEvent: (_, event) {
@@ -2239,6 +2297,7 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
                           onChanged: () => setState(() {}),
                         ),
                         onTap: () => _onItemTap(item),
+                      ),
                       );
                     },
                     childCount: items.length,
