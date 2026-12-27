@@ -351,7 +351,7 @@ class _MoonfinAppState extends State<MoonfinApp> {
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         OfflineBanner(),
-                                        AppUpdateBanner(),
+                                        AppUpdateBanner(autoPrompt: true),
                                       ],
                                     ),
                                   ),

@@ -32,7 +32,11 @@ import android.os.SystemClock
 import android.util.Rational
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.mediarouter.media.MediaRouteSelector
 import androidx.mediarouter.media.MediaRouter
 import com.google.android.gms.cast.CastMediaControlIntent
@@ -342,8 +346,33 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
+        applyExclusiveFullscreen()
         deepLinkFrom(intent)?.let { pendingDeepLink = it }
         gameInputManager?.registerInputDeviceListener(gameInputDeviceListener, null)
+    }
+
+    /// Keeps DuoFin in sticky immersive exclusive fullscreen on Android so the
+    /// top status bar (Wi-Fi, battery, clock, notifications) and navigation bar
+    /// stay hidden on launch and after returning from system dialogs or overlays.
+    private fun applyExclusiveFullscreen() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode) {
+            return
+        }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior =
+            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_FULLSCREEN
+        }
     }
 
     // Left on, the engine hands the router the raw moonfin:// URI right after
@@ -1011,7 +1040,11 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (!hasFocus) nativePad?.releaseHeldInput()
+        if (hasFocus) {
+            applyExclusiveFullscreen()
+        } else {
+            nativePad?.releaseHeldInput()
+        }
     }
 
     override fun onPause() {
@@ -1153,6 +1186,7 @@ class MainActivity : AudioServiceActivity(), GamepadsCompatibleActivity {
         // else - the bridge stands down as soon as it sees a real callback.
         libretroBridge?.onHostResume()
         if (isInPictureInPictureMode) return
+        applyExclusiveFullscreen()
         dismissRunnable?.let {
             handler.removeCallbacks(it)
             dismissRunnable = null

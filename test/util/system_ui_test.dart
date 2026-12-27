@@ -105,6 +105,18 @@ void main() {
     expect(applied, [SystemUiMode.immersiveSticky]);
   });
 
+  test('exclusive fullscreen keeps immersiveSticky even after claims release', () {
+    SystemUi.setExclusiveFullscreen(true);
+    expect(SystemUi.immersive, isTrue);
+    expect(applied.last, SystemUiMode.immersiveSticky);
+
+    final player = Object();
+    SystemUi.hold(player);
+    SystemUi.release(player);
+    expect(SystemUi.immersive, isTrue);
+    expect(applied.last, SystemUiMode.immersiveSticky);
+  });
+
   // The claim model only holds if this stays the only caller.
   test('nothing outside SystemUi sets the mode directly', () {
     final callers = Directory('lib')

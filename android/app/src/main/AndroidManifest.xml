@@ -315,6 +315,12 @@
                 android:resource="@xml/updater_paths" />
         </provider>
 
+        <!-- Receives Android PackageInstaller session callbacks so the OS opens
+             the native package installer dialog rather than a file explorer. -->
+        <receiver
+            android:name=".ApkInstallStatusReceiver"
+            android:exported="false" />
+
         <meta-data android:name="com.google.android.gms.car.application"
                    android:resource="@xml/automotive_app_desc"/>
     </application>
@@ -339,5 +345,10 @@
         <intent>
             <action android:name="android.speech.RecognitionService"/>
         </intent>
+        <intent>
+            <action android:name="android.intent.action.INSTALL_PACKAGE"/>
+        </intent>
+        <package android:name="com.google.android.packageinstaller"/>
+        <package android:name="com.android.packageinstaller"/>
     </queries>
 </manifest>

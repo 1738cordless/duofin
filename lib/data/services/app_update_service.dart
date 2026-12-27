@@ -33,10 +33,18 @@ class DesktopUpdateInfo {
   final Uri downloadUri;
   final String releaseNotesUrl;
 
+  /// Currently installed app version, when known (e.g. `0.2.0`).
+  final String? currentVersion;
+
+  /// Optional GitHub release body markdown for previewing what's new.
+  final String? releaseNotes;
+
   const DesktopUpdateInfo({
     required this.version,
     required this.downloadUri,
     required this.releaseNotesUrl,
+    this.currentVersion,
+    this.releaseNotes,
   });
 }
 
@@ -50,7 +58,7 @@ class AppUpdateService {
   static const _latestReleasePath =
       '/repos/1738cordless/duofin/releases/latest';
   static const _releasesUrl = 'https://github.com/1738cordless/duofin/releases';
-  static const _checkCooldown = Duration(hours: 24);
+  static const _checkCooldown = Duration(hours: 1);
 
   static const _lastCheckMsKey = 'app_update_last_check_ms';
   static const _lastNotifiedVersionKey = 'app_update_last_notified_version';
@@ -179,6 +187,8 @@ class AppUpdateService {
             ? Uri.parse(asset.downloadUrl)
             : Uri.parse(release.releaseNotesUrl),
         releaseNotesUrl: release.releaseNotesUrl,
+        currentVersion: currentVersion != '0.0.0' ? currentVersion : null,
+        releaseNotes: release.releaseNotes,
       ),
     );
   }
@@ -241,6 +251,10 @@ class AppUpdateService {
       }
 
       final htmlUrl = decoded['html_url']?.toString() ?? '$_releasesUrl/latest';
+      final rawNotes = decoded['body']?.toString().trim();
+      final releaseNotes = (rawNotes != null && rawNotes.isNotEmpty)
+          ? rawNotes
+          : null;
 
       final assetsJson = decoded['assets'];
       final assets = <_ReleaseAsset>[];
@@ -265,6 +279,7 @@ class AppUpdateService {
         version: tagName,
         assets: assets,
         releaseNotesUrl: htmlUrl,
+        releaseNotes: releaseNotes,
       );
     } catch (_) {
       return null;
@@ -433,11 +448,13 @@ class _LatestRelease {
   final String version;
   final List<_ReleaseAsset> assets;
   final String releaseNotesUrl;
+  final String? releaseNotes;
 
   const _LatestRelease({
     required this.version,
     required this.assets,
     required this.releaseNotesUrl,
+    this.releaseNotes,
   });
 }
 

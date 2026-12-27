@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -9,20 +11,33 @@ import 'package:flutter/widgets.dart';
 /// and the bars come back when the last claim is released. Releasing a claim
 /// that is not held does nothing, so a screen can release from every exit path
 /// without keeping count.
+///
+/// On Android, DuoFin enables [exclusiveFullscreen] on install so the top
+/// status bar (Wi-Fi, battery, clock, notifications) and navigation bar stay
+/// hidden in sticky immersive fullscreen across the entire app.
 abstract final class SystemUi {
   static const _transparent = Color(0x00000000);
 
   static final Set<Object> _claims = Set.identity();
   static _ResumeObserver? _observer;
+  static bool _exclusiveFullscreen = false;
 
   @visibleForTesting
   static Future<void> Function(SystemUiMode mode) apply =
       SystemChrome.setEnabledSystemUIMode;
 
-  static bool get immersive => _claims.isNotEmpty;
+  static bool get exclusiveFullscreen => _exclusiveFullscreen;
+
+  static bool get immersive => _exclusiveFullscreen || _claims.isNotEmpty;
+
+  static void setExclusiveFullscreen(bool enabled) {
+    _exclusiveFullscreen = enabled;
+    unawaited(_sync());
+  }
 
   static void install() {
     if (_observer != null) return;
+    _exclusiveFullscreen = !kIsWeb && Platform.isAndroid;
     WidgetsBinding.instance.addObserver(_observer = _ResumeObserver());
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -55,6 +70,7 @@ abstract final class SystemUi {
     final observer = _observer;
     if (observer != null) WidgetsBinding.instance.removeObserver(observer);
     _observer = null;
+    _exclusiveFullscreen = false;
     _claims.clear();
     apply = SystemChrome.setEnabledSystemUIMode;
   }

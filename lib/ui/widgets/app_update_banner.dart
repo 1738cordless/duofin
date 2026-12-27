@@ -7,18 +7,36 @@ import 'package:moonfin_design/moonfin_design.dart';
 import '../../data/services/app_update_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../../util/platform_detection.dart';
+import '../navigation/app_router.dart';
+import '../navigation/destinations.dart';
 import 'app_update_dialog.dart';
 import 'status_banner_pill.dart';
 
-/// Floating glass pill announcing a newer GitHub release. Mirrors the offline
-/// banner: slides in, auto-dismisses on a countdown, and stays non-focusable
-/// on TV so it never steals d-pad focus from the content underneath.
+/// Announces a newer GitHub release.
+///
+/// When [autoPrompt] is true (used at app root), waits until the user lands on
+/// a signed-in browsing screen and presents the clean, controller-navigable
+/// [showAppUpdateDialog] prompt directly. Otherwise shows a floating glass pill
+/// that auto-dismisses on a countdown.
 class AppUpdateBanner extends StatefulWidget {
   /// Overrides the update lookup in tests. Defaults to the registered
   /// [AppUpdateService]'s cooldown-respecting check.
   final Future<DesktopUpdateInfo?> Function()? checkForUpdate;
 
-  const AppUpdateBanner({super.key, this.checkForUpdate});
+  /// When true, opens the full clean update prompt dialog once a signed-in
+  /// screen is visible instead of only flashing a transient pill.
+  final bool autoPrompt;
+
+  /// Optional override for launching the prompt dialog in tests.
+  final Future<void> Function(BuildContext context, DesktopUpdateInfo update)?
+  presentPrompt;
+
+  const AppUpdateBanner({
+    super.key,
+    this.checkForUpdate,
+    this.autoPrompt = false,
+    this.presentPrompt,
+  });
 
   @override
   State<AppUpdateBanner> createState() => _AppUpdateBannerState();
@@ -27,6 +45,7 @@ class AppUpdateBanner extends StatefulWidget {
 class _AppUpdateBannerState extends State<AppUpdateBanner>
     with SingleTickerProviderStateMixin {
   static const _autoDismissDuration = Duration(seconds: 7);
+  static const _maxRouteWaitAttempts = 20;
 
   // Built in initState, not as field initializers: a banner that never becomes
   // visible would otherwise run them from dispose, and creating a ticker on a
@@ -36,7 +55,9 @@ class _AppUpdateBannerState extends State<AppUpdateBanner>
 
   DesktopUpdateInfo? _update;
   bool _dismissed = false;
+  bool _promptShown = false;
   Timer? _autoDismissTimer;
+  Timer? _routeWaitTimer;
 
   @override
   void initState() {
@@ -59,6 +80,7 @@ class _AppUpdateBannerState extends State<AppUpdateBanner>
   @override
   void dispose() {
     _autoDismissTimer?.cancel();
+    _routeWaitTimer?.cancel();
     _entranceCurve.dispose();
     _entrance.dispose();
     super.dispose();
@@ -71,10 +93,59 @@ class _AppUpdateBannerState extends State<AppUpdateBanner>
           GetIt.instance<AppUpdateService>().checkForUpdateIfDue;
       final update = await check();
       if (!mounted || update == null) return;
+
+      if (widget.autoPrompt) {
+        _schedulePrompt(update, attempt: 0);
+        return;
+      }
+
       setState(() => _update = update);
       _entrance.forward();
       _autoDismissTimer = Timer(_autoDismissDuration, _dismiss);
     } catch (_) {}
+  }
+
+  void _schedulePrompt(DesktopUpdateInfo update, {required int attempt}) {
+    if (!mounted || _promptShown) return;
+
+    // When a custom presenter is supplied (e.g. widget tests), prompt right away.
+    if (widget.presentPrompt != null) {
+      _promptShown = true;
+      unawaited(widget.presentPrompt!(context, update));
+      return;
+    }
+
+    final navContext = appRouter.routerDelegate.navigatorKey.currentContext;
+    final matches = appRouter.routerDelegate.currentConfiguration.matches;
+    final path = matches.isEmpty ? '' : matches.last.matchedLocation;
+
+    final ready =
+        navContext != null &&
+        navContext.mounted &&
+        path.isNotEmpty &&
+        !Destinations.isSignedOutRoute(path) &&
+        !Destinations.isPlayerRoute(path) &&
+        path != Destinations.setup;
+
+    if (ready) {
+      _promptShown = true;
+      unawaited(showAppUpdateDialog(navContext, update));
+      return;
+    }
+
+    if (attempt < _maxRouteWaitAttempts) {
+      _routeWaitTimer?.cancel();
+      _routeWaitTimer = Timer(
+        const Duration(milliseconds: 600),
+        () => _schedulePrompt(update, attempt: attempt + 1),
+      );
+      return;
+    }
+
+    // Fallback to the non-intrusive pill if the user stayed on setup/login.
+    setState(() => _update = update);
+    _entrance.forward();
+    _autoDismissTimer = Timer(_autoDismissDuration, _dismiss);
   }
 
   Future<void> _dismiss() async {
@@ -107,7 +178,7 @@ class _AppUpdateBannerState extends State<AppUpdateBanner>
             label: l10n.download,
             tint: tint,
             onTap: () {
-              unawaited(startUpdateDownload(context, update));
+              unawaited(showAppUpdateDialog(context, update));
               unawaited(_dismiss());
             },
           ),
