@@ -3167,14 +3167,15 @@ void main() {
 
       double x(Finder finder) => tester.getCenter(finder).dx;
       final row = [
-        find.byIcon(Icons.favorite_border),
+        find.byIcon(Icons.favorite_border_rounded),
         find.text('1.0x'),
-        find.byIcon(Icons.bookmark_outline_rounded),
-        find.byIcon(Icons.video_library_outlined),
-        find.byIcon(Icons.subtitles_outlined),
-        find.byIcon(Icons.audiotrack_outlined),
-        find.byIcon(Icons.people_outline_rounded),
-        find.byIcon(Icons.video_settings_outlined),
+        find.byIcon(Icons.bookmarks_rounded),
+        find.byIcon(Icons.video_library_rounded),
+        find.byIcon(Icons.subtitles_rounded),
+        find.byIcon(Icons.audiotrack_rounded),
+        find.byIcon(Icons.graphic_eq_rounded),
+        find.byIcon(Icons.people_alt_rounded),
+        find.byIcon(Icons.tune_rounded),
         find.byIcon(Icons.fit_screen_rounded),
         find.byIcon(Icons.info_outline_rounded),
       ];
@@ -3185,9 +3186,9 @@ void main() {
       // cast, rotate, float or go fullscreen.
       for (final icon in [
         Icons.groups_rounded,
-        Icons.cast,
+        Icons.cast_rounded,
         Icons.volume_up_rounded,
-        Icons.screen_rotation_outlined,
+        Icons.screen_rotation_rounded,
         Icons.fullscreen_rounded,
         Icons.push_pin_outlined,
         Icons.arrow_back,
@@ -3207,11 +3208,11 @@ void main() {
       await prefs.set(UserPreferences.hiddenOsdButtonsTv, 'audio,zoom');
       await prefs.set(UserPreferences.osdButtonOrderTv, 'info,favorite');
       await tester.pump();
-      expect(find.byIcon(Icons.audiotrack_outlined), findsNothing);
+      expect(find.byIcon(Icons.audiotrack_rounded), findsNothing);
       expect(find.byIcon(Icons.fit_screen_rounded), findsNothing);
       expect(
         x(find.byIcon(Icons.info_outline_rounded)),
-        lessThan(x(find.byIcon(Icons.favorite_border))),
+        lessThan(x(find.byIcon(Icons.favorite_border_rounded))),
       );
       debugDefaultTargetPlatformOverride = null;
     });
@@ -3238,7 +3239,7 @@ void main() {
       for (final icon in [
         Icons.arrow_back,
         Icons.picture_in_picture_alt_rounded,
-        Icons.cast,
+        Icons.cast_rounded,
         Icons.volume_up_rounded,
         Icons.fullscreen_rounded,
         Icons.push_pin_outlined,
@@ -3257,7 +3258,7 @@ void main() {
       );
       expect(
         tester.getCenter(previous).dx,
-        lessThan(tester.getCenter(find.byIcon(Icons.favorite_border)).dx),
+        lessThan(tester.getCenter(find.byIcon(Icons.favorite_border_rounded)).dx),
       );
       debugDefaultTargetPlatformOverride = null;
     });

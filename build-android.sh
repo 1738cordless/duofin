@@ -58,7 +58,7 @@ if [ -z "$APP_VERSION" ] || [ -z "$APP_BUILD_NUMBER" ]; then
 fi
 
 # DuoFin's public APK name drops the patch segment and the `_Android_v` suffix:
-# version 0.6.0 publishes as apks/DuoFin.0.6.apk.
+# version 0.7.0 publishes as apks/DuoFin.0.7.apk.
 APP_VERSION_SHORT=$(printf '%s' "$APP_VERSION" | awk -F. '{print $1"."$2}')
 APK_DIR="$REPO_ROOT/apks"
 APK_OUTPUT="$APK_DIR/${APP_NAME}.${APP_VERSION_SHORT}.apk"

@@ -12943,6 +12943,65 @@ class AppLocalizationsEs extends AppLocalizations {
       'Busque la última versión de DuoFin';
 
   @override
+  String get audioEffects => 'Audio & EQ';
+
+  @override
+  String get audioEffectsSubtitle => 'Volume boost and equalizer';
+
+  @override
+  String get volumeBoost => 'Volume Boost';
+
+  @override
+  String get volumeBoostDescription =>
+      'Raise output above the device maximum, up to 150%.';
+
+  @override
+  String get volumeBoostSafety =>
+      'Capped at 150% (about +3.5 dB) to help protect your hearing, speakers and headphones.';
+
+  @override
+  String get volumeBoostDesktopNote =>
+      'On Windows this sets the player volume between 100% and 150%.';
+
+  @override
+  String get volumeBoostUnavailable =>
+      'Volume boost is available on Android handheld playback and Windows.';
+
+  @override
+  String get equalizer => 'Equalizer';
+
+  @override
+  String get equalizerDescription =>
+      'Pick a sound profile for this playback and future videos.';
+
+  @override
+  String get equalizerFlat => 'Flat';
+
+  @override
+  String get equalizerBassBoost => 'Bass Boost';
+
+  @override
+  String get equalizerVocal => 'Vocal Clarity';
+
+  @override
+  String get equalizerMovie => 'Movie';
+
+  @override
+  String get equalizerNight => 'Late Night';
+
+  @override
+  String get equalizerRock => 'Rock';
+
+  @override
+  String get equalizerJazz => 'Jazz';
+
+  @override
+  String get equalizerClassical => 'Classical';
+
+  @override
+  String get equalizerPodcast => 'Podcast';
+
+  @override
   String get settingsBoth => 'Ambos';
 
   @override

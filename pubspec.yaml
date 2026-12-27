@@ -1,7 +1,7 @@
 name: moonfin
 description: "DuoFin - Jellyfin client for Android mobile, Android TV and Windows"
 publish_to: 'none'
-version: 0.6.0+6
+version: 0.7.0+7
 
 moonfin:
   beta: false

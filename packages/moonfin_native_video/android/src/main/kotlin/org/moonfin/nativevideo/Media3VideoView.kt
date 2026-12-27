@@ -1260,6 +1260,7 @@ class Media3VideoView(
     @Volatile
     private var audioOutputIsBitstream = false
     private var userVolumeBoostLevel = 0
+    private var currentEqualizerPreset = "off"
     private var preferredAudioLanguage: String? = null
     private var preferredTextLanguage: String? = null
     private var selectUndeterminedTextLanguage = false
@@ -1709,7 +1710,7 @@ class Media3VideoView(
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             audioPipeline.normalizationGainDb = currentNormalizationGainDb
-            audioPipeline.userBoostMb = userVolumeBoostLevel * 200
+            audioPipeline.userBoostMb = ExoPlayerAudioPipeline.boostMbForLevel(userVolumeBoostLevel)
         }
 
         override fun onRenderedFirstFrame() {
@@ -3517,6 +3518,11 @@ class Media3VideoView(
                     result.success(null)
                 }
 
+                "setEqualizer" -> {
+                    updateEqualizer(call.arguments)
+                    result.success(null)
+                }
+
                 "setZoomMode" -> {
                     updateZoomMode(call.arguments)
                     result.success(null)
@@ -3723,6 +3729,10 @@ class Media3VideoView(
 
                 "setVolumeBoost" -> {
                     updateVolumeBoost(args)
+                }
+
+                "setEqualizer" -> {
+                    updateEqualizer(args)
                 }
 
                 "setZoomMode" -> {
@@ -3976,7 +3986,9 @@ class Media3VideoView(
         audioDelayBitstreamBaseMs =
             ((args["audioDelayPassthroughBaseMs"] as? Number)?.toLong() ?: 0L).coerceIn(-2000L, 2000L)
         audioDelayProcessor.setBaseDelaysMs(audioDelayPcmBaseMs, audioDelayBitstreamBaseMs)
-        userVolumeBoostLevel = ((args["volumeBoostLevel"] as? Number)?.toInt() ?: 0).coerceIn(0, 10)
+        userVolumeBoostLevel = ((args["volumeBoostLevel"] as? Number)?.toInt() ?: 0).coerceIn(0, ExoPlayerAudioPipeline.MAX_BOOST_LEVEL)
+        currentEqualizerPreset = normalizeEqualizerPreset(args["equalizerPreset"]?.toString())
+        audioPipeline.equalizerPreset = currentEqualizerPreset
         preferredAudioLanguage = normalizeLanguageCode(args["preferredAudioLanguage"]?.toString())
         preferredTextLanguage = normalizeLanguageCode(args["preferredTextLanguage"]?.toString())
         selectUndeterminedTextLanguage = args["selectUndeterminedTextLanguage"] as? Boolean ?: false
@@ -4043,7 +4055,7 @@ class Media3VideoView(
         applyAudioAttributesForCurrentMediaType()
         openExternalAudioEffectSessionIfNeeded()
         audioPipeline.normalizationGainDb = currentNormalizationGainDb
-        audioPipeline.userBoostMb = userVolumeBoostLevel * 200
+        audioPipeline.userBoostMb = ExoPlayerAudioPipeline.boostMbForLevel(userVolumeBoostLevel)
         audioDelayProcessor.setDelayMs(audioDelayMs)
         player.skipSilenceEnabled = skipSilenceEnabled
         emitSyncDelayState()
@@ -4808,14 +4820,35 @@ class Media3VideoView(
             is Number -> arguments.toInt()
             is Map<*, *> -> (arguments["level"] as? Number)?.toInt() ?: 0
             else -> 0
-        }.coerceIn(0, 10)
+        }.coerceIn(0, ExoPlayerAudioPipeline.MAX_BOOST_LEVEL)
         if (userVolumeBoostLevel == level) {
             return
         }
         userVolumeBoostLevel = level
-        audioPipeline.userBoostMb = level * 200
+        audioPipeline.userBoostMb = ExoPlayerAudioPipeline.boostMbForLevel(level)
+        rememberSourceArguments("volumeBoostLevel" to userVolumeBoostLevel)
         emitVolumeBoostState()
         emitState()
+    }
+
+    private fun normalizeEqualizerPreset(raw: String?): String {
+        val id = raw?.trim()?.lowercase() ?: "off"
+        return if (id in EQUALIZER_PRESETS) id else "off"
+    }
+
+    private fun updateEqualizer(arguments: Any?) {
+        val raw = when (arguments) {
+            is String -> arguments
+            is Map<*, *> -> arguments["preset"]?.toString()
+            else -> null
+        }
+        val preset = normalizeEqualizerPreset(raw)
+        if (currentEqualizerPreset == preset) {
+            return
+        }
+        currentEqualizerPreset = preset
+        audioPipeline.equalizerPreset = preset
+        rememberSourceArguments("equalizerPreset" to preset)
     }
 
     // A resume from the background or the screensaver reloads
@@ -7459,3 +7492,7 @@ class Media3VideoView(
         }
     }
 }
+
+private val EQUALIZER_PRESETS = setOf(
+    "off", "bass", "vocal", "movie", "night", "rock", "jazz", "classical", "podcast",
+)

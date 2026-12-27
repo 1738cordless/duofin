@@ -1383,7 +1383,7 @@ void main() {
     ]);
     await mountPlayer(tester);
     manager.state.setPosition(const Duration(minutes: 3));
-    await tester.tap(find.byIcon(Icons.bookmark_outline_rounded));
+    await tester.tap(find.byIcon(Icons.bookmarks_rounded));
     await tester.pumpAndSettle();
 
     final row = tester.widget<ListView>(
@@ -1634,7 +1634,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.audiotrack_outlined));
+    await tester.tap(find.byIcon(Icons.audiotrack_rounded));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.text('Audio Track'), findsOneWidget);
@@ -1653,7 +1653,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.byIcon(Icons.audiotrack_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.audiotrack_rounded), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -1938,7 +1938,7 @@ void main() {
     manager.state.setPlaying(true);
     await tester.pump();
 
-    await tester.tap(find.byIcon(Icons.cast));
+    await tester.tap(find.byIcon(Icons.cast_rounded));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Living Room'));
     await tester.pump();

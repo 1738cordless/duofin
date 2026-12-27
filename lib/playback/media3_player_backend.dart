@@ -12,6 +12,7 @@ import '../preference/user_preferences.dart';
 import '../util/platform_detection.dart';
 import '../util/trace.dart';
 
+import 'audio_effects.dart';
 import 'buffer_ahead.dart';
 import 'device_profile_builder.dart';
 import 'known_defects.dart';
@@ -183,6 +184,7 @@ class Media3PlayerBackend extends PlayerBackend
   @override
   double get audioDelayBaseSeconds => _audioDelayBaseSeconds;
   int _volumeBoostLevel = 0;
+  String _equalizerPreset = AudioEqualizerPreset.off.id;
   bool _skipSilenceEnabled = false;
   RepeatMode _repeatMode = RepeatMode.none;
   bool _completed = false;
@@ -495,7 +497,7 @@ class Media3PlayerBackend extends PlayerBackend
         _audioDelayBaseSeconds = _toInt(map['audioDelayBaseMs']) / 1000.0;
         subtitleDelaySeconds = _toInt(map['subtitleDelayMs']) / 1000.0;
       case 'volumeBoost':
-        _volumeBoostLevel = (_toInt(map['level']).clamp(0, 10)).toInt();
+        _volumeBoostLevel = (_toInt(map['level']).clamp(0, maxVolumeBoostLevel)).toInt();
       case 'repeatModeChanged':
         _repeatMode = _repeatModeFromWire(map['repeatMode']?.toString());
       case 'tunnelingDiscontinuity':
@@ -1412,7 +1414,12 @@ class Media3PlayerBackend extends PlayerBackend
       _watchdogItemIsAudio = mediaType == 'audio';
     }
     _skipSilenceEnabled = _prefs.get(UserPreferences.media3SkipSilence);
-    _volumeBoostLevel = 0;
+    _volumeBoostLevel = (_prefs.get(UserPreferences.audioVolumeBoostLevel))
+        .clamp(0, maxVolumeBoostLevel)
+        .toInt();
+    _equalizerPreset = AudioEqualizerPreset.fromId(
+      _prefs.get(UserPreferences.audioEqualizerPreset),
+    ).id;
     final preferredAudioLanguage = _normalizeTrackLanguagePref(
       payload['preferredAudioLanguage']?.toString() ??
           _prefs.get(UserPreferences.defaultAudioLanguage),
@@ -1529,6 +1536,7 @@ class Media3PlayerBackend extends PlayerBackend
       ),
       'subtitleDelayMs': (subtitleDelaySeconds * 1000).round(),
       'volumeBoostLevel': _volumeBoostLevel,
+      'equalizerPreset': _equalizerPreset,
       'preview': isPreview,
     });
     await _invoke<void>('setRepeatMode', {
@@ -1538,6 +1546,7 @@ class Media3PlayerBackend extends PlayerBackend
     await _invoke<void>('setVolume', {'volume': _volume});
     await _invoke<void>('setSkipSilence', {'enabled': _skipSilenceEnabled});
     await _invoke<void>('setVolumeBoost', {'level': _volumeBoostLevel});
+    await _invoke<void>('setEqualizer', {'preset': _equalizerPreset});
     await _invoke<void>('setAudioDelay', {
       'seconds': _audioDelaySeconds,
       'delayMs': (_audioDelaySeconds * 1000).round(),
@@ -2009,8 +2018,17 @@ class Media3PlayerBackend extends PlayerBackend
   }
 
   Future<void> setVolumeBoostLevel(int level) async {
-    _volumeBoostLevel = (level.clamp(0, 10)).toInt();
+    _volumeBoostLevel = level.clamp(0, maxVolumeBoostLevel).toInt();
     await _invoke<void>('setVolumeBoost', {'level': _volumeBoostLevel});
+  }
+
+  bool get supportsEqualizer => true;
+
+  Future<void> setEqualizerPreset(String preset) async {
+    final normalized = AudioEqualizerPreset.fromId(preset).id;
+    if (_equalizerPreset == normalized) return;
+    _equalizerPreset = normalized;
+    await _invoke<void>('setEqualizer', {'preset': _equalizerPreset});
   }
 
   String _modeToWire(SubtitleRendererMode mode) {

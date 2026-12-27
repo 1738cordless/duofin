@@ -22405,6 +22405,114 @@ abstract class AppLocalizations {
   /// **'Check for the latest DuoFin release'**
   String get settingsCheckForUpdatesSubtitle;
 
+  /// No description provided for @audioEffects.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio & EQ'**
+  String get audioEffects;
+
+  /// No description provided for @audioEffectsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume boost and equalizer'**
+  String get audioEffectsSubtitle;
+
+  /// No description provided for @volumeBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume Boost'**
+  String get volumeBoost;
+
+  /// No description provided for @volumeBoostDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Raise output above the device maximum, up to 150%.'**
+  String get volumeBoostDescription;
+
+  /// No description provided for @volumeBoostSafety.
+  ///
+  /// In en, this message translates to:
+  /// **'Capped at 150% (about +3.5 dB) to help protect your hearing, speakers and headphones.'**
+  String get volumeBoostSafety;
+
+  /// No description provided for @volumeBoostDesktopNote.
+  ///
+  /// In en, this message translates to:
+  /// **'On Windows this sets the player volume between 100% and 150%.'**
+  String get volumeBoostDesktopNote;
+
+  /// No description provided for @volumeBoostUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume boost is available on Android handheld playback and Windows.'**
+  String get volumeBoostUnavailable;
+
+  /// No description provided for @equalizer.
+  ///
+  /// In en, this message translates to:
+  /// **'Equalizer'**
+  String get equalizer;
+
+  /// No description provided for @equalizerDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a sound profile for this playback and future videos.'**
+  String get equalizerDescription;
+
+  /// No description provided for @equalizerFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get equalizerFlat;
+
+  /// No description provided for @equalizerBassBoost.
+  ///
+  /// In en, this message translates to:
+  /// **'Bass Boost'**
+  String get equalizerBassBoost;
+
+  /// No description provided for @equalizerVocal.
+  ///
+  /// In en, this message translates to:
+  /// **'Vocal Clarity'**
+  String get equalizerVocal;
+
+  /// No description provided for @equalizerMovie.
+  ///
+  /// In en, this message translates to:
+  /// **'Movie'**
+  String get equalizerMovie;
+
+  /// No description provided for @equalizerNight.
+  ///
+  /// In en, this message translates to:
+  /// **'Late Night'**
+  String get equalizerNight;
+
+  /// No description provided for @equalizerRock.
+  ///
+  /// In en, this message translates to:
+  /// **'Rock'**
+  String get equalizerRock;
+
+  /// No description provided for @equalizerJazz.
+  ///
+  /// In en, this message translates to:
+  /// **'Jazz'**
+  String get equalizerJazz;
+
+  /// No description provided for @equalizerClassical.
+  ///
+  /// In en, this message translates to:
+  /// **'Classical'**
+  String get equalizerClassical;
+
+  /// No description provided for @equalizerPodcast.
+  ///
+  /// In en, this message translates to:
+  /// **'Podcast'**
+  String get equalizerPodcast;
+
   /// Option label to show both progress bar and countdown timer on media segment countdown overlay
   ///
   /// In en, this message translates to:

@@ -28,6 +28,7 @@ import 'package:moonfin/l10n/app_localizations.dart';
 import 'package:moonfin/platform/pip_service.dart';
 import 'package:moonfin/playback/aether_backend.dart';
 import 'package:moonfin/playback/playback_lifecycle_handler.dart';
+import 'package:moonfin/preference/preference_constants.dart';
 import 'package:moonfin/preference/user_preferences.dart';
 import 'package:moonfin/ui/screens/playback/video_player_screen.dart';
 import 'package:moonfin/ui/screensaver/screensaver_controller.dart';
@@ -413,6 +414,190 @@ void main() {
       await remote('play');
       expect(manager.resumes, 1, reason: 'already playing');
       await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'controller walks the OSD rows, opens Audio & EQ and returns to the seekbar',
+    (tester) async {
+      await open(tester);
+      final prefs = GetIt.instance<UserPreferences>();
+      await prefs.set(UserPreferences.gamepadNavigationEnabled, true);
+      GamepadConnectionStatus.setConnected(true);
+      addTearDown(() {
+        GamepadConnectionStatus.setConnected(false);
+        GamepadConnectionStatus.inputTick.value = 0;
+      });
+      await tester.pump(const Duration(seconds: 10));
+
+      final pad = GamepadKeySynthesizer();
+      pad.tap(GamepadNavKey.down);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'video_player_primary_play',
+      );
+
+      IconButton? focusedButton() {
+        final primary = FocusManager.instance.primaryFocus;
+        if (primary == null) return null;
+        final matches = tester
+            .widgetList<IconButton>(find.byType(IconButton))
+            .where((button) => button.focusNode == primary)
+            .toList();
+        return matches.isEmpty ? null : matches.first;
+      }
+
+      // Down from the centered transport lands on a button in the row under
+      // the scrub bar instead of letting focus fall out of the OSD.
+      pad.tap(GamepadNavKey.down);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        focusedButton(),
+        isNotNull,
+        reason: 'Down from Play must enter the secondary control row',
+      );
+
+      // Walking right stays inside the OSD controls and reaches the new
+      // Audio & EQ button even when the row wraps around.
+      bool isAudioButton(IconButton button) => find
+          .descendant(
+            of: find.byWidget(button),
+            matching: find.byIcon(Icons.graphic_eq_rounded),
+          )
+          .evaluate()
+          .isNotEmpty;
+      var openedAudio = false;
+      for (var i = 0; i < 30 && !openedAudio; i++) {
+        final button = focusedButton();
+        expect(
+          button,
+          isNotNull,
+          reason: 'focus escaped the OSD on right press $i',
+        );
+        if (isAudioButton(button!)) {
+          pad.tap(GamepadNavKey.select);
+          await tester.pump();
+          await tester.pumpAndSettle();
+          openedAudio = true;
+          break;
+        }
+        pad.tap(GamepadNavKey.right);
+        await tester.pump();
+        await tester.pump();
+      }
+      expect(openedAudio, isTrue, reason: 'could reach Audio & EQ by D-pad');
+      expect(find.text('Audio & EQ'), findsWidgets);
+      expect(find.text('Equalizer'), findsOneWidget);
+
+      // The boost chips autofocus; right selects 110% and persists it.
+      pad.tap(GamepadNavKey.right);
+      await tester.pump();
+      await tester.pump();
+      pad.tap(GamepadNavKey.select);
+      await tester.pump();
+      await tester.pump();
+      expect(prefs.get(UserPreferences.audioVolumeBoostLevel), 1);
+
+      // B closes the panel and returns focus to the OSD.
+      pad.tap(GamepadNavKey.back);
+      await tester.pumpAndSettle();
+      expect(find.text('Equalizer'), findsNothing);
+      expect(focusedButton(), isNotNull);
+
+      // Up from the row still reaches the seekbar and right scrubs.
+      pad.tap(GamepadNavKey.up);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'video_player_tv_seekbar',
+      );
+      final seeksBefore = manager.seeks.length;
+      pad.tap(GamepadNavKey.right);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(manager.seeks.length, greaterThan(seeksBefore));
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    },
+  );
+
+  testWidgets(
+    'controller walks the docked control row without escaping the OSD',
+    (tester) async {
+      final prefs = GetIt.instance<UserPreferences>();
+      await prefs.set(UserPreferences.gamepadNavigationEnabled, true);
+      await prefs.set(
+        UserPreferences.playerTransportPosition,
+        PlayerTransportPosition.docked,
+      );
+      GamepadConnectionStatus.setConnected(true);
+      addTearDown(() {
+        GamepadConnectionStatus.setConnected(false);
+        GamepadConnectionStatus.inputTick.value = 0;
+      });
+      await open(tester);
+      await tester.pump(const Duration(seconds: 10));
+
+      final pad = GamepadKeySynthesizer();
+      pad.tap(GamepadNavKey.down);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'video_player_primary_play',
+      );
+
+      IconButton? focusedButton() {
+        final primary = FocusManager.instance.primaryFocus;
+        if (primary == null) return null;
+        final matches = tester
+            .widgetList<IconButton>(find.byType(IconButton))
+            .where((button) => button.focusNode == primary)
+            .toList();
+        return matches.isEmpty ? null : matches.first;
+      }
+
+      // Up reaches the seek bar and Down comes back to Play.
+      pad.tap(GamepadNavKey.up);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'video_player_tv_seekbar',
+      );
+      pad.tap(GamepadNavKey.down);
+      await tester.pump();
+      await tester.pump();
+      expect(
+        FocusManager.instance.primaryFocus?.debugLabel,
+        'video_player_primary_play',
+      );
+
+      // Walking both directions never leaves the OSD buttons.
+      for (var i = 0; i < 8; i++) {
+        pad.tap(GamepadNavKey.left);
+        await tester.pump();
+        await tester.pump();
+        expect(focusedButton(), isNotNull, reason: 'left press $i');
+      }
+      for (var i = 0; i < 14; i++) {
+        pad.tap(GamepadNavKey.right);
+        await tester.pump();
+        await tester.pump();
+        expect(focusedButton(), isNotNull, reason: 'right press $i');
+      }
+
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pump(const Duration(seconds: 10));
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
     },
   );
 }

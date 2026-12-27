@@ -3334,6 +3334,19 @@ class UserPreferences extends ChangeNotifier {
     defaultValue: false,
   );
 
+  /// Safe user boost ceiling, 0 = 100% and 5 = 150%. Device-local because it
+  /// describes this device's audio output rather than the account.
+  static final audioVolumeBoostLevel = Preference(
+    key: 'audio_volume_boost_level',
+    defaultValue: 0,
+  );
+
+  /// Named equalizer preset id, 'off' for a flat response.
+  static final audioEqualizerPreset = Preference(
+    key: 'audio_equalizer_preset',
+    defaultValue: 'off',
+  );
+
   static final binauralHeadphones = Preference(
     key: 'binaural_headphones',
     defaultValue: false,

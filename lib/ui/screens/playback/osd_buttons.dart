@@ -25,6 +25,7 @@ enum OsdButton {
   queue('queue'),
   subtitles('subtitles'),
   audio('audio'),
+  audioEffects('audioEffects'),
   castAndCrew('castAndCrew'),
   cast('cast'),
   // Follows the cast switch and sits beside it in the row, so it gets no
@@ -47,6 +48,10 @@ enum OsdButton {
   /// never gets drawn here isn't worth offering a switch for.
   bool get isOffered => switch (this) {
     OsdButton.castControls => false,
+    OsdButton.audioEffects =>
+      PlatformDetection.isAndroid ||
+          PlatformDetection.isWindows ||
+          PlatformDetection.isLinux,
     OsdButton.cast => !PlatformDetection.isTV,
     OsdButton.volume => PlatformDetection.useDesktopUi,
     OsdButton.orientation => PlatformDetection.isMobile,
@@ -61,20 +66,21 @@ enum OsdButton {
 
   IconData get icon => switch (this) {
     OsdButton.syncPlay => Icons.groups_rounded,
-    OsdButton.favorite => Icons.favorite_border,
+    OsdButton.favorite => Icons.favorite_border_rounded,
     OsdButton.speed => Icons.speed_rounded,
-    OsdButton.chapters => Icons.bookmark_outline_rounded,
-    OsdButton.episodes => Icons.video_library_outlined,
+    OsdButton.chapters => Icons.bookmarks_rounded,
+    OsdButton.episodes => Icons.video_library_rounded,
     OsdButton.queue => Icons.playlist_play_rounded,
-    OsdButton.subtitles => Icons.subtitles_outlined,
-    OsdButton.audio => Icons.audiotrack_outlined,
-    OsdButton.castAndCrew => Icons.people_outline_rounded,
-    OsdButton.cast => Icons.cast,
-    OsdButton.castControls => Icons.cast_connected,
+    OsdButton.subtitles => Icons.subtitles_rounded,
+    OsdButton.audio => Icons.audiotrack_rounded,
+    OsdButton.audioEffects => Icons.graphic_eq_rounded,
+    OsdButton.castAndCrew => Icons.people_alt_rounded,
+    OsdButton.cast => Icons.cast_rounded,
+    OsdButton.castControls => Icons.cast_connected_rounded,
     OsdButton.volume => Icons.volume_up_rounded,
-    OsdButton.quality => Icons.video_settings_outlined,
-    OsdButton.zoom => Icons.zoom_out_map,
-    OsdButton.orientation => Icons.screen_rotation_outlined,
+    OsdButton.quality => Icons.tune_rounded,
+    OsdButton.zoom => Icons.aspect_ratio_rounded,
+    OsdButton.orientation => Icons.screen_rotation_rounded,
     OsdButton.info => Icons.info_outline_rounded,
     OsdButton.pictureInPicture => Icons.picture_in_picture_alt_rounded,
     OsdButton.fullscreen => Icons.fullscreen_rounded,
@@ -90,6 +96,7 @@ enum OsdButton {
     OsdButton.queue => l10n.playerQueue,
     OsdButton.subtitles => l10n.subtitles,
     OsdButton.audio => l10n.audio,
+    OsdButton.audioEffects => l10n.audioEffects,
     OsdButton.castAndCrew => l10n.castAndCrew,
     OsdButton.cast => l10n.cast,
     OsdButton.castControls => l10n.playerTooltipCastControls,
@@ -295,18 +302,22 @@ Widget osdButtonRow({
 /// scrubbing is unmistakable on both 4:3 and 16:9 displays.
 SliderThemeData osdSeekBarTheme({required bool thumbFocused}) =>
     SliderThemeData(
-      trackHeight: thumbFocused ? 6.0 : 4.5,
+      trackHeight: thumbFocused ? 7.0 : 5.0,
+      trackShape: const RoundedRectSliderTrackShape(),
       thumbShape: RoundSliderThumbShape(
         enabledThumbRadius: thumbFocused
-            ? TrickplayPreviewLayout.seekThumbRadius + 2.0
+            ? TrickplayPreviewLayout.seekThumbRadius + 2.5
             : TrickplayPreviewLayout.seekThumbRadius,
+        elevation: 2,
+        pressedElevation: 4,
       ),
       overlayShape: RoundSliderOverlayShape(
-        overlayRadius: thumbFocused ? 16 : 12,
+        overlayRadius: thumbFocused ? 18 : 13,
       ),
       activeTrackColor: AppColorScheme.accent,
-      secondaryActiveTrackColor: Colors.white.withValues(alpha: 0.28),
-      inactiveTrackColor: Colors.white.withValues(alpha: 0.16),
+      secondaryActiveTrackColor: Colors.white.withValues(alpha: 0.34),
+      inactiveTrackColor: Colors.white.withValues(alpha: 0.20),
       thumbColor: thumbFocused ? Colors.white : AppColorScheme.accent,
-      overlayColor: AppColorScheme.accent.withValues(alpha: 0.26),
+      overlayColor: AppColorScheme.accent.withValues(alpha: 0.30),
+      showValueIndicator: ShowValueIndicator.never,
     );

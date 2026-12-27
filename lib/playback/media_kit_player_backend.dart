@@ -16,6 +16,7 @@ import '../util/auto_hdr_switcher.dart';
 import '../util/disk_free_space.dart';
 import '../util/platform_detection.dart';
 import '../util/trace.dart';
+import 'audio_effects.dart';
 import 'buffer_ahead.dart';
 import 'device_profile_builder.dart';
 import 'hdr_output_controller.dart';
@@ -209,6 +210,8 @@ class MediaKitPlayerBackend extends PlayerBackend
   final Future<void> Function(int handle)? _onNativeHandleReady;
   bool _hwDecodingEnabled;
   int _appliedBufferAhead = 0;
+  AudioEqualizerPreset _equalizerPreset = AudioEqualizerPreset.off;
+  String? _appliedEqualizerFilter;
   Map<String, String>? _mpvCacheDefaults;
 
   /// Owns the decision about native HDR output and the window it needs.
@@ -1164,7 +1167,11 @@ class MediaKitPlayerBackend extends PlayerBackend
     await _applyCustomMpvConfIfEnabled(
       force: hwdec != null || bufferAheadChanged,
     );
+    _equalizerPreset = AudioEqualizerPreset.fromId(
+      _prefs.get(UserPreferences.audioEqualizerPreset),
+    );
     await _applyNightMode();
+    await _applyEqualizer();
     await _applyAssOverrideMode();
 
     if (_player.platform is NativePlayer) {
@@ -2383,6 +2390,50 @@ class MediaKitPlayerBackend extends PlayerBackend
     unawaited(_drainAudioPassthroughApplyQueue());
   }
 
+  bool get supportsEqualizer => !PlatformDetection.isAndroid;
+
+  Future<void> setEqualizerPreset(String preset) async {
+    final next = AudioEqualizerPreset.fromId(preset);
+    if (next == _equalizerPreset) return;
+    _equalizerPreset = next;
+    await _applyEqualizer();
+  }
+
+  static const String _equalizerLabel = '@duofin-eq';
+
+  /// Builds the mpv audio filter chain for [preset] from the shared band
+  /// curves. Desktop mpv applies it as a single lavfi chain.
+  @visibleForTesting
+  static String? equalizerMpvFilter(AudioEqualizerPreset preset) {
+    if (preset == AudioEqualizerPreset.off) return null;
+    final gains = equalizerCurvesDb[preset];
+    if (gains == null) return null;
+    final parts = <String>[];
+    for (var i = 0; i < gains.length && i < equalizerBandFrequencies.length; i++) {
+      final gain = gains[i];
+      if (gain.abs() < 0.05) continue;
+      final freq = equalizerBandFrequencies[i].toStringAsFixed(0);
+      parts.add('equalizer=f=$freq:t=q:w=1.0:g=${gain.toStringAsFixed(1)}');
+    }
+    if (parts.isEmpty) return null;
+    return 'lavfi=[${parts.join(',')}]';
+  }
+
+  Future<void> _applyEqualizer() async {
+    final filter = PlatformDetection.isAndroid
+        ? null
+        : equalizerMpvFilter(_equalizerPreset);
+    // Nothing to add and nothing previously added: do not touch mpv's audio
+    // filter chain at all, so the flat/default path is a zero-cost no-op.
+    if (filter == null && _appliedEqualizerFilter == null) return;
+    final native = _player.platform;
+    if (native is! NativePlayer) return;
+    await _nativeCommand(native, ['af', 'remove', _equalizerLabel]);
+    _appliedEqualizerFilter = filter;
+    if (filter == null) return;
+    await _nativeCommand(native, ['af', 'add', '$_equalizerLabel:$filter']);
+  }
+
   Future<void> _applyNightMode() async {
     final native = _player.platform;
     if (native is! NativePlayer) return;
@@ -2474,7 +2525,10 @@ class MediaKitPlayerBackend extends PlayerBackend
       }
       // An af line replaces the whole chain, so the night filter has to go
       // back on.
-      if (replacedAf) await _applyNightMode();
+      if (replacedAf) {
+        await _applyNightMode();
+        await _applyEqualizer();
+      }
       // The surface is tagged for the targets media_kit set, and a target-*
       // line here would have mpv render for different ones.
       if (PlatformDetection.isLinux) await hdrOutput.window.retarget();
