@@ -410,7 +410,9 @@ class _ProfileCarouselState extends State<ProfileCarousel> {
       return KeyEventResult.handled;
     }
     if (event is KeyDownEvent &&
-        (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) &&
+        (key == LogicalKeyboardKey.select ||
+            key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.gameButtonA) &&
         widget.entries.isNotEmpty) {
       widget.onActivate(widget.selected);
       return KeyEventResult.handled;
@@ -955,15 +957,40 @@ class _ProfileStripState extends State<ProfileStrip> {
                       button: true,
                       selected: i == selected,
                       label: entries[i].name,
-                      child: GestureDetector(
-                        onTap: () => widget.onSelected(i),
-                        child: SizedBox.square(
-                          dimension: _size,
-                          child: ProfileAvatar(
-                            entry: entries[i],
-                            ringColor: i == selected ? accent : null,
-                            decodeSize: _size,
-                          ),
+                      child: Focus(
+                        onKeyEvent: (_, event) {
+                          if (event is KeyDownEvent &&
+                              (event.logicalKey == LogicalKeyboardKey.select ||
+                                  event.logicalKey ==
+                                      LogicalKeyboardKey.enter ||
+                                  event.logicalKey ==
+                                      LogicalKeyboardKey.gameButtonA)) {
+                            widget.onSelected(i);
+                            return KeyEventResult.handled;
+                          }
+                          return KeyEventResult.ignored;
+                        },
+                        child: Builder(
+                          builder: (context) {
+                            final focused = Focus.of(context).hasFocus;
+                            return GestureDetector(
+                              onTap: () => widget.onSelected(i),
+                              child: AnimatedScale(
+                                duration: const Duration(milliseconds: 140),
+                                scale: focused ? 1.12 : 1.0,
+                                child: SizedBox.square(
+                                  dimension: _size,
+                                  child: ProfileAvatar(
+                                    entry: entries[i],
+                                    ringColor: focused
+                                        ? Colors.white
+                                        : (i == selected ? accent : null),
+                                    decodeSize: _size,
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),

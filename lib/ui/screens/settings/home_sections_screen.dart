@@ -2796,7 +2796,8 @@ class _HomeSectionsScreenState extends State<HomeSectionsScreen> {
           return KeyEventResult.handled;
         }
         if (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter) {
+            event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.gameButtonA) {
           if (_opensPage(section)) {
             _openRowPage(section, isEmpty: isEmpty);
           } else if (!isEmpty) {
@@ -3260,7 +3261,8 @@ class _HomeSectionTileState extends State<_HomeSectionTile> {
           return KeyEventResult.handled;
         }
         if (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter) {
+            event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.gameButtonA) {
           if (widget.onOpen case final open?) {
             open();
           } else if (!widget.isEmpty) {
@@ -3456,7 +3458,8 @@ class _SectionGroupHeaderState extends State<_SectionGroupHeader> {
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         if (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter) {
+            event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.gameButtonA) {
           widget.onToggle();
           return KeyEventResult.handled;
         }

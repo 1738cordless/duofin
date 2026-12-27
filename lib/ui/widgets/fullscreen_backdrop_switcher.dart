@@ -32,6 +32,7 @@ class FullscreenBackdropSwitcher extends StatefulWidget {
 class _FullscreenBackdropSwitcherState extends State<FullscreenBackdropSwitcher>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final CurvedAnimation _fadeAnimation;
 
   String? _currentUrl;
   String? _incomingUrl;
@@ -47,6 +48,10 @@ class _FullscreenBackdropSwitcherState extends State<FullscreenBackdropSwitcher>
     super.initState();
 
     _controller = AnimationController(vsync: this, duration: widget.duration);
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
 
     _currentUrl = widget.imageUrl;
 
@@ -120,6 +125,7 @@ class _FullscreenBackdropSwitcherState extends State<FullscreenBackdropSwitcher>
 
   @override
   void dispose() {
+    _fadeAnimation.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -147,16 +153,20 @@ class _FullscreenBackdropSwitcherState extends State<FullscreenBackdropSwitcher>
       fit: StackFit.expand,
       children: [
         if (_currentUrl != null)
-          KeyedSubtree(
-            key: _currentKey,
-            child: _buildImage(_currentUrl!),
+          RepaintBoundary(
+            child: KeyedSubtree(
+              key: _currentKey,
+              child: _buildImage(_currentUrl!),
+            ),
           ),
         if (_incomingUrl != null)
           FadeTransition(
-            opacity: _controller,
-            child: KeyedSubtree(
-              key: _incomingKey,
-              child: _buildImage(_incomingUrl!),
+            opacity: _fadeAnimation,
+            child: RepaintBoundary(
+              child: KeyedSubtree(
+                key: _incomingKey,
+                child: _buildImage(_incomingUrl!),
+              ),
             ),
           ),
       ],

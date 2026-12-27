@@ -35,9 +35,11 @@ class NavEntry {
 }
 
 /// Reel and Mosaic are laid out for a 720 point tall screen and scale from
-/// there, while phones keep their own sizes.
-double navStyleScale(Size screen, {required bool phone}) =>
-    phone ? 1.0 : (screen.height / 720).clamp(0.75, 1.25);
+/// there; compact handheld screens (such as 4:3 landscape) scale gently down
+/// so wheel slots and tiles never clip vertically.
+double navStyleScale(Size screen, {required bool phone}) => phone
+    ? (screen.height / 640).clamp(0.74, 1.0)
+    : (screen.height / 720).clamp(0.75, 1.25);
 
 /// The entry of the page on screen, or Home when none of them is.
 int currentNavEntryIndex(List<NavEntry> entries) {

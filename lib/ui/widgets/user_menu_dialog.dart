@@ -38,6 +38,7 @@ import 'settings/settings_panel.dart';
 import 'profile_carousel.dart';
 import 'focus/menu_action_row.dart';
 import 'focus/focus_theme.dart';
+import 'focus/request_initial_focus.dart';
 
 enum _AccountDialogAction { quickConnect }
 
@@ -660,7 +661,8 @@ class _AccountDialogState extends State<_AccountDialog> {
     final l10n = AppLocalizations.of(context);
     final selected = _accounts.isEmpty ? null : _accounts[_selected];
     final entries = [for (final a in _accounts) _entryFor(a)];
-    return SafeArea(
+    return RequestInitialFocus(
+      child: SafeArea(
       top: false,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -730,6 +732,7 @@ class _AccountDialogState extends State<_AccountDialog> {
             ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -934,7 +937,8 @@ class _CircleActionButtonState extends State<_CircleActionButton> {
       onKeyEvent: (_, event) {
         if (event is KeyDownEvent &&
             (event.logicalKey == LogicalKeyboardKey.select ||
-                event.logicalKey == LogicalKeyboardKey.enter)) {
+                event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
           widget.onPressed?.call();
           return KeyEventResult.handled;
         }
@@ -1044,7 +1048,8 @@ class _ActionButtonState extends State<_ActionButton> {
       onKeyEvent: (_, event) {
         if (event is KeyDownEvent &&
             (event.logicalKey == LogicalKeyboardKey.select ||
-                event.logicalKey == LogicalKeyboardKey.enter)) {
+                event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
           widget.onPressed?.call();
           return KeyEventResult.handled;
         }

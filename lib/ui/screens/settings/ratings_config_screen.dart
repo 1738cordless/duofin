@@ -486,7 +486,8 @@ class _ReorderableTileState extends State<_ReorderableTile> {
           return KeyEventResult.handled;
         }
         if (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter) {
+            event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.gameButtonA) {
           widget.onToggle(!widget.enabled);
           return KeyEventResult.handled;
         }

@@ -130,7 +130,8 @@ class _LiveTvMiniPlayerState extends State<LiveTvMiniPlayer> {
 
     if (event is KeyDownEvent || event is KeyRepeatEvent) {
       if (event.logicalKey == LogicalKeyboardKey.select ||
-          event.logicalKey == LogicalKeyboardKey.enter) {
+          event.logicalKey == LogicalKeyboardKey.enter ||
+          event.logicalKey == LogicalKeyboardKey.gameButtonA) {
         widget.onActivate();
         return KeyEventResult.handled;
       }

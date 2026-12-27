@@ -31,7 +31,7 @@ class BackgroundService {
   static const backdropBlurredDecodeWidth = 640;
   static const slideshowDuration = Duration(seconds: 30);
   static const _detailsIntervalsMs = {5000, 10000, 15000, 30000};
-  static const transitionDuration = Duration(milliseconds: 800);
+  static const transitionDuration = Duration(milliseconds: 420);
 
   BackgroundService({Random? random}) : _random = random ?? Random();
 

@@ -1333,7 +1333,8 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
       onKeyEvent: (node, event) {
         if (event is! KeyDownEvent) return KeyEventResult.ignored;
         if (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter) {
+            event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.gameButtonA) {
           _showUserMenu();
           return KeyEventResult.handled;
         }
@@ -2314,7 +2315,8 @@ class _ToolbarLibrariesTriggerButtonState
         onKeyEvent: (_, event) {
           if (event is KeyDownEvent &&
               (event.logicalKey == LogicalKeyboardKey.select ||
-                  event.logicalKey == LogicalKeyboardKey.enter)) {
+                  event.logicalKey == LogicalKeyboardKey.enter ||
+                  event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
             widget.onPressed();
             return KeyEventResult.handled;
           }
@@ -2468,7 +2470,8 @@ class _ToolbarLibraryLabelButtonState
           }
           if (event is KeyDownEvent &&
               (event.logicalKey == LogicalKeyboardKey.select ||
-                  event.logicalKey == LogicalKeyboardKey.enter)) {
+                  event.logicalKey == LogicalKeyboardKey.enter ||
+                  event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
             widget.onPressed();
             return KeyEventResult.handled;
           }
@@ -2823,7 +2826,8 @@ class _LibrariesDropdownState extends State<_LibrariesDropdown> {
           onKeyEvent: (_, event) {
             if (event is! KeyDownEvent) return KeyEventResult.ignored;
             if (event.logicalKey == LogicalKeyboardKey.select ||
-                event.logicalKey == LogicalKeyboardKey.enter) {
+                event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA) {
               if (_overlayEntry != null) {
                 _hideDropdown();
               } else {
@@ -2914,7 +2918,8 @@ class _LibraryDropdownItemState extends State<_LibraryDropdownItem> {
             return KeyEventResult.handled;
           }
           if (event.logicalKey == LogicalKeyboardKey.select ||
-              event.logicalKey == LogicalKeyboardKey.enter) {
+              event.logicalKey == LogicalKeyboardKey.enter ||
+              event.logicalKey == LogicalKeyboardKey.gameButtonA) {
             widget.onTap();
             return KeyEventResult.handled;
           }

@@ -11,7 +11,6 @@ import '../../../preference/user_preferences.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../util/focus/input_mode_tracker.dart';
 import '../../../util/idiom/app_ui_idiom.dart';
-import '../../../util/platform_detection.dart';
 import '../../widgets/settings/clean_settings_typography.dart';
 import '../../widgets/settings/preference_binding.dart';
 import '../../widgets/settings/preference_tiles.dart';
@@ -159,11 +158,7 @@ class _SubtitleCustomizationScreenState
 
   @override
   Widget build(BuildContext context) {
-    final content = _buildContent(context);
-    if (PlatformDetection.isTV) {
-      return RequestInitialFocus(child: content);
-    }
-    return content;
+    return RequestInitialFocus(child: _buildContent(context));
   }
 
   Widget _buildContent(BuildContext context) {

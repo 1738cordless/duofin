@@ -151,6 +151,7 @@ class BoundedNetworkImage extends StatelessWidget {
     if (local) {
       return Image(
         image: bounded,
+        gaplessPlayback: true,
         fit: fit,
         alignment: alignment,
         frameBuilder: onLoadFinished == null
@@ -186,7 +187,12 @@ class BoundedNetworkImage extends StatelessWidget {
               // CachedNetworkImage hands this builder the unwrapped provider,
               // so memCacheWidth above never reaches it and the bound has to
               // be applied again or the decode runs at the full source size.
-              return Image(image: bounded, fit: fit, alignment: alignment);
+      return Image(
+        image: bounded,
+        gaplessPlayback: true,
+        fit: fit,
+        alignment: alignment,
+      );
             },
       errorWidget: errorBuilder == null && onLoadFinished == null
           ? null

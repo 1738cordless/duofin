@@ -61,6 +61,7 @@ import 'nav_styles/mosaic_nav.dart';
 import 'nav_styles/nav_back_guard.dart';
 import 'nav_styles/nav_button_style.dart';
 import 'nav_styles/nav_entry.dart';
+import 'nav_styles/nav_focusable.dart';
 import 'nav_styles/reel_nav.dart';
 import '../../data/services/saved_media_presence.dart';
 import '../../data/services/server_messages_service.dart';
@@ -120,8 +121,10 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
   List<NavEntry> _styleEntriesCache = const [];
   late final VoidCallback _focusNavbarCallback;
   late final VoidCallback _focusAvatarCallback;
+  late final bool Function() _returnFromNavbarCallback;
   VoidCallback? _previousFocusNavbarCallback;
   VoidCallback? _previousFocusAvatarCallback;
+  bool Function()? _previousReturnFromNavbarCallback;
   final _scrollController = ScrollController();
 
   List<AggregatedLibrary> _libraries = [];
@@ -156,7 +159,8 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     _currentTime = ValueNotifier<String>('');
     _focusNavbarCallback = () {
       if (!mounted) return;
-      if (_style == SidebarStyle.mosaic) {
+      final style = _style;
+      if (style == SidebarStyle.mosaic) {
         if (_isExpanded) {
           _focusMosaicTile();
         } else {
@@ -164,13 +168,40 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
         }
         return;
       }
-      if (_homeFocusNode.context == null) return;
-      // Expand the rail directly instead of relying on the focus listener,
-      // whose expansion can be blocked right after this sidebar mounts.
-      if (!_isMobile && !_isExpanded) {
+      if (style == SidebarStyle.reel) {
+        if (!_isExpanded) {
+          _expand();
+        }
+        if (_homeFocusNode.context != null) {
+          _homeFocusNode.requestFocus();
+        } else {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && _homeFocusNode.context != null) {
+              _homeFocusNode.requestFocus();
+            }
+          });
+        }
+        return;
+      }
+      // Classic sidebar (desktop rail, TV rail, or mobile slide-out drawer).
+      if (!_isExpanded) {
         _expand();
       }
-      _homeFocusNode.requestFocus();
+      if (_homeFocusNode.context != null) {
+        _homeFocusNode.requestFocus();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _homeFocusNode.context != null) {
+            _homeFocusNode.requestFocus();
+          }
+        });
+      }
+    };
+    _returnFromNavbarCallback = () {
+      if (!mounted) return false;
+      if (!_isExpanded && !_sidebarFocus.hasFocus) return false;
+      _closeStyled(restoreFocus: true);
+      return true;
     };
     _focusAvatarCallback = () {
       if (!mounted) return;
@@ -191,8 +222,11 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     _previousFocusNavbarCallback = NavigationLayout.focusNavbarNotifier.value;
     _previousFocusAvatarCallback =
         NavigationLayout.focusNavbarAvatarNotifier.value;
+    _previousReturnFromNavbarCallback =
+        NavigationLayout.returnFromNavbarNotifier.value;
     NavigationLayout.focusNavbarNotifier.value = _focusNavbarCallback;
     NavigationLayout.focusNavbarAvatarNotifier.value = _focusAvatarCallback;
+    NavigationLayout.returnFromNavbarNotifier.value = _returnFromNavbarCallback;
     NavigationLayout.chromeFocusRoots.add(_sidebarFocus);
     _updateClock();
     _clockTimer = Timer.periodic(
@@ -211,11 +245,16 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     FocusManager.instance.addListener(_trackPreviousFocus);
     if (PlatformDetection.isTV || (PlatformDetection.isDesktop || (PlatformDetection.isWeb && !PlatformDetection.useMobileUi))) {
       _armTvFocusGate();
-      _sidebarFocus.addListener(_onSidebarFocusNodeChanged);
     }
+    _sidebarFocus.addListener(_onSidebarFocusNodeChanged);
+    _homeFocusNode.addListener(_onHomeFocusChanged);
     _profileFocusNode.addListener(() {
       if (mounted) setState(() {});
     });
+  }
+
+  void _onHomeFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -225,6 +264,7 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     // that it targets this live one.
     NavigationLayout.focusNavbarNotifier.value = _focusNavbarCallback;
     NavigationLayout.focusNavbarAvatarNotifier.value = _focusAvatarCallback;
+    NavigationLayout.returnFromNavbarNotifier.value = _returnFromNavbarCallback;
     _awaitingPopFocusRestore = _openedRouteFromRail;
     _openedRouteFromRail = false;
   }
@@ -244,11 +284,17 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
       NavigationLayout.focusNavbarAvatarNotifier.value =
           _previousFocusAvatarCallback;
     }
+    if (identical(
+      NavigationLayout.returnFromNavbarNotifier.value,
+      _returnFromNavbarCallback,
+    )) {
+      NavigationLayout.returnFromNavbarNotifier.value =
+          _previousReturnFromNavbarCallback;
+    }
     NavigationLayout.chromeFocusRoots.remove(_sidebarFocus);
     FocusManager.instance.removeListener(_trackPreviousFocus);
-    if (PlatformDetection.isTV || (PlatformDetection.isDesktop || (PlatformDetection.isWeb && !PlatformDetection.useMobileUi))) {
-      _sidebarFocus.removeListener(_onSidebarFocusNodeChanged);
-    }
+    _sidebarFocus.removeListener(_onSidebarFocusNodeChanged);
+    _homeFocusNode.removeListener(_onHomeFocusChanged);
     _clockTimer?.cancel();
     _labelTimer?.cancel();
     _focusExpandGateTimer?.cancel();
@@ -400,6 +446,12 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     return navBorder == null ? null : Border(right: navBorder);
   }
 
+  void _syncFocusedNotifier() {
+    final active = _sidebarFocus.hasFocus || _isExpanded;
+    _sidebarHadFocus = active;
+    LeftSidebar.isFocusedNotifier.value = active;
+  }
+
   void _expand() {
     if (_isExpanded) return;
     final style = _style;
@@ -407,8 +459,16 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
       _reelCenter = currentNavEntryIndex(_styleEntriesCache);
     }
     setState(() => _isExpanded = true);
-    if (style == SidebarStyle.mosaic && !_isMobile) {
+    _syncFocusedNotifier();
+    if (style == SidebarStyle.mosaic) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _focusMosaicTile());
+    } else if (style == SidebarStyle.reel ||
+        (style == SidebarStyle.classic && _isMobile)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _isExpanded && _homeFocusNode.context != null) {
+          _homeFocusNode.requestFocus();
+        }
+      });
     }
     _labelTimer?.cancel();
     final delay = PlatformDetection.isTV
@@ -433,48 +493,54 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
       _showLabels = false;
       _librariesExpanded = false;
     });
-  }
-
-  void _toggle() {
-    if (_isExpanded) {
-      _collapse();
-    } else {
-      _expand();
-    }
+    _syncFocusedNotifier();
   }
 
   void _onSidebarFocusNodeChanged() {
     final hasFocus = _sidebarFocus.hasFocus;
-    if (hasFocus && !_sidebarHadFocus) {
-      if (_awaitingPopFocusRestore) {
-        _awaitingPopFocusRestore = false;
-        _focusHomeTimer?.cancel();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _exitSidebarToContent();
-        });
-      } else if (_canExpandViaFocus) {
-        _expand();
-        _focusHomeTimer?.cancel();
-        _focusHomeTimer = Timer(Duration.zero, () {
-          if (!mounted) return;
-          // Only jump to the home item when nothing specific was focused.
-          // A handoff can target a specific item like the avatar, and
-          // re-requesting home here would stomp it.
-          final primary = FocusManager.instance.primaryFocus;
-          final hasSpecificChild = primary != null &&
-              !identical(primary, _sidebarFocus) &&
-              _isDescendantOf(primary, _sidebarFocus);
-          if (!hasSpecificChild) {
-            _homeFocusNode.requestFocus();
-          }
-        });
+    final isNonMobile =
+        PlatformDetection.isTV ||
+        (PlatformDetection.isDesktop ||
+            (PlatformDetection.isWeb && !PlatformDetection.useMobileUi));
+    if (isNonMobile) {
+      if (hasFocus && !_sidebarHadFocus) {
+        if (_awaitingPopFocusRestore) {
+          _awaitingPopFocusRestore = false;
+          _focusHomeTimer?.cancel();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _exitSidebarToContent();
+          });
+        } else if (_canExpandViaFocus) {
+          _expand();
+          _focusHomeTimer?.cancel();
+          _focusHomeTimer = Timer(Duration.zero, () {
+            if (!mounted) return;
+            // Only jump to the home item when nothing specific was focused.
+            // A handoff can target a specific item like the avatar, and
+            // re-requesting home here would stomp it.
+            final primary = FocusManager.instance.primaryFocus;
+            final hasSpecificChild = primary != null &&
+                !identical(primary, _sidebarFocus) &&
+                _isDescendantOf(primary, _sidebarFocus);
+            if (!hasSpecificChild) {
+              _homeFocusNode.requestFocus();
+            }
+          });
+        }
+      } else if (!hasFocus && _sidebarHadFocus && _canExpandViaFocus) {
+        _collapse();
       }
-    } else if (!hasFocus && _sidebarHadFocus && _canExpandViaFocus) {
-      _collapse();
+    } else if (!hasFocus && _sidebarHadFocus && _isExpanded) {
+      // Only collapse on mobile when focus explicitly moves to another widget
+      // outside the sidebar (ignore transient null focus while swapping from
+      // rest trigger to expanded tiles).
+      final primary = FocusManager.instance.primaryFocus;
+      if (primary != null && !_isDescendantOf(primary, _sidebarFocus)) {
+        _collapse();
+      }
     }
-    _sidebarHadFocus = hasFocus;
-    LeftSidebar.isFocusedNotifier.value = hasFocus;
+    _syncFocusedNotifier();
   }
 
   void _openLibrary(AggregatedLibrary lib) {
@@ -523,6 +589,10 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
       final primary = FocusManager.instance.primaryFocus;
       final insideMusicCard = primary != null && _isDescendantOf(primary, _musicCardFocusNode);
 
+      if (event.logicalKey.isBackKey && _isExpanded) {
+        _closeStyled(restoreFocus: true);
+        return KeyEventResult.handled;
+      }
       if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
         if (insideMusicCard) {
           final success = primary.focusInDirection(TraversalDirection.right);
@@ -689,9 +759,9 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     }
   }
 
-  void _closeStyled() {
+  void _closeStyled({bool restoreFocus = true}) {
     _collapse();
-    if (!_isMobile) _restoreFocusOutsideSidebar();
+    if (restoreFocus || !_isMobile) _restoreFocusOutsideSidebar();
   }
 
   void _turnReel(int delta) {
@@ -781,7 +851,7 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     Future<void> openOver(Future<dynamic> Function() open) async {
       _collapse();
       await open();
-      if (mounted && !_isMobile) _restoreFocusOutsideSidebar();
+      if (mounted) _restoreFocusOutsideSidebar();
     }
 
     Widget asset(String path, double size, Color color) => Image.asset(
@@ -989,6 +1059,11 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
   }
 
   Widget _buildReel(List<NavEntry> entries, AppLocalizations l10n) {
+    final controllerMode = InputModeTracker.of(context) == InputMode.keyboard;
+    final restFocused = InputModeTracker.showFocusVisuals(
+      context,
+      _homeFocusNode.hasFocus || _sidebarFocus.hasFocus,
+    );
     final reel = ReelNav(
       entries: entries,
       center: _reelCenter,
@@ -996,21 +1071,28 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
       phone: _isMobile,
       openLabel: l10n.navOpenMenu,
       hint: l10n.navReelSwipeHint,
+      restFocused: restFocused,
+      controllerMode: controllerMode,
       onOpen: () {
         _expand();
-        if (!_isMobile) _homeFocusNode.requestFocus();
+        _homeFocusNode.requestFocus();
       },
-      onClose: _closeStyled,
+      onClose: () => _closeStyled(restoreFocus: controllerMode || !_isMobile),
       onTurn: _turnReel,
       onSelect: _selectReel,
       onBack: _isMobile && widget.showBackButton
           ? () => context.popOrHome()
           : null,
     );
-    if (_isMobile) return reel;
-    // One node serves both states. The wheel keeps focus in its window and
-    // the keys turn it, so nothing inside it takes focus of its own.
-    return Focus(focusNode: _homeFocusNode, child: reel);
+    // One node serves both states across TV, desktop, and handhelds. Keeping
+    // skipTraversal enabled only while collapsed on mobile keeps random D-pad
+    // traversal out of the hidden trigger while explicit Select / Left-edge
+    // calls still open and focus the wheel cleanly.
+    return Focus(
+      focusNode: _homeFocusNode,
+      skipTraversal: _isMobile && !_isExpanded,
+      child: reel,
+    );
   }
 
   Widget _buildMosaic(List<NavEntry> entries, AppLocalizations l10n) {
@@ -1075,6 +1157,10 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
       }
       return KeyEventResult.handled;
     }
+    if (_isExpanded && (key.isLeftBumper || key.isRightBumper)) {
+      _turnReel(key.isLeftBumper ? -1 : 1);
+      return KeyEventResult.handled;
+    }
     if (isActivateKey(event)) {
       if (_isExpanded) {
         _selectReel();
@@ -1084,7 +1170,7 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
       return KeyEventResult.handled;
     }
     if (key.isRightKey || (key.isBackKey && _isExpanded)) {
-      if (event is KeyDownEvent) _closeStyled();
+      if (event is KeyDownEvent) _closeStyled(restoreFocus: true);
       return KeyEventResult.handled;
     }
     if (key.isLeftKey) return KeyEventResult.handled;
@@ -1134,7 +1220,10 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
     final edgeGlow = AppColorScheme.edgeGlow;
     final solid = _overlayColor().withValues(alpha: _overlayOpacity());
     final backing = AppColorScheme.navFill(solid, keepsBacking: true);
-    return Stack(
+    return NavBackGuard(
+      open: _isExpanded,
+      onClose: () => _closeStyled(restoreFocus: true),
+      child: Stack(
       children: [
         if (_isExpanded)
           Positioned.fill(
@@ -1151,10 +1240,12 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
           bottom: 0,
           width: expandedWidth,
           child: RepaintBoundary(
-            child: FocusScope(
-            node: _sidebarFocus,
-            onFocusChange: _onSidebarFocusChange,
-            onKeyEvent: _onKeyEvent,
+            child: ExcludeFocus(
+              excluding: !_isExpanded,
+              child: FocusScope(
+                node: _sidebarFocus,
+                onFocusChange: _onSidebarFocusChange,
+                onKeyEvent: _onKeyEvent,
             child: AppColorScheme.isGlass
                 ? GlassSurface(
                     cornerRadius: 18,
@@ -1212,7 +1303,8 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
                   : _buildContent(),
             ),
                   ),
-          ),
+              ),
+            ),
           ),
         ),
         if (!_isExpanded)
@@ -1225,19 +1317,39 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    GestureDetector(
-                      onTap: _toggle,
-                      child: Container(
+                    NavFocusable(
+                      focusNode: _mosaicRestFocus,
+                      semanticLabel: AppLocalizations.of(context).navOpenMenu,
+                      onPressed: () {
+                        _expand();
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted && _homeFocusNode.context != null) {
+                            _homeFocusNode.requestFocus();
+                          }
+                        });
+                      },
+                      builder: (context, focused) => AnimatedContainer(
+                        duration: AppMotion.fast,
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.4),
+                          color: focused
+                              ? Colors.white
+                              : Colors.black.withValues(alpha: 0.45),
                           shape: BoxShape.circle,
+                          border: Border.all(
+                            color: focused
+                                ? AppColorScheme.accent
+                                : Colors.white.withValues(alpha: 0.14),
+                            width: focused ? 2 : 1,
+                          ),
                         ),
                         child: Icon(
                           Icons.menu,
                           size: 22,
-                          color: Colors.white.withValues(alpha: 0.8),
+                          color: focused
+                              ? Colors.black
+                              : Colors.white.withValues(alpha: 0.85),
                         ),
                       ),
                     ),
@@ -1270,6 +1382,7 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
             ),
           ),
       ],
+      ),
     );
   }
 
@@ -1821,9 +1934,7 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
 
   void _exitSidebarToContent() {
     _collapse();
-    if (PlatformDetection.isTV || (PlatformDetection.isDesktop || (PlatformDetection.isWeb && !PlatformDetection.useMobileUi))) {
-      _restoreFocusOutsideSidebar();
-    }
+    _restoreFocusOutsideSidebar();
   }
 
   Widget _buildUserSection() {

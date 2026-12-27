@@ -2998,7 +2998,9 @@ class _MediaBarState extends State<MediaBar>
         ? 0
         : _makdButton.clamp(0, buttons.length - 1);
 
-    if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
+    if (key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.gameButtonA) {
       if (event is KeyDownEvent) {
         _keyDownTime = DateTime.now();
         return KeyEventResult.handled;
@@ -3319,7 +3321,9 @@ class _MediaBarState extends State<MediaBar>
     if (_isMakdMode()) return _handleMakdKey(event, items);
     final key = event.logicalKey;
 
-    if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
+    if (key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.gameButtonA) {
       if (event is KeyDownEvent) {
         _keyDownTime = DateTime.now();
         return KeyEventResult.handled;

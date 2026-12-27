@@ -363,7 +363,9 @@ class _BannerMediaBarState extends State<BannerMediaBar> {
 
   KeyEventResult _handleKey(KeyEvent event, MediaBarSlideItem item) {
     final key = event.logicalKey;
-    if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
+    if (key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.gameButtonA) {
       if (event is KeyDownEvent) {
         _keyDownTime = DateTime.now();
         return KeyEventResult.handled;

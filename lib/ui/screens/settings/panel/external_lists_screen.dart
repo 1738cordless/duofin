@@ -1840,7 +1840,8 @@ class _SettingsTextFieldState extends State<_SettingsTextField> {
             return KeyEventResult.ignored;
           }
           if (event.logicalKey == LogicalKeyboardKey.enter ||
-              event.logicalKey == LogicalKeyboardKey.select) {
+              event.logicalKey == LogicalKeyboardKey.select ||
+              event.logicalKey == LogicalKeyboardKey.gameButtonA) {
             if (!isKeyboardVisible) {
               _tvFieldKey.currentState?.openKeyboard();
               return KeyEventResult.handled;

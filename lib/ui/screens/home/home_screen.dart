@@ -1855,7 +1855,8 @@ class HomeRowListState extends State<HomeRowList>
     final isTopNavbarFocus =
         navbarPosition == NavbarPosition.top && global.dy < 140;
     final isLeftSidebarFocus =
-        navbarPosition == NavbarPosition.left && global.dx < 240;
+        navbarPosition == NavbarPosition.left &&
+        (LeftSidebar.isFocusedNotifier.value || global.dx < 240);
     final isBottomNavbarFocus =
         navbarPosition == NavbarPosition.bottom &&
         BottomNavbar.isFocusedNotifier.value;
@@ -3169,7 +3170,8 @@ class HomeRowListState extends State<HomeRowList>
             final isTopNavbarFocus =
                 navbarPosition == NavbarPosition.top && global.dy < 120;
             final isLeftSidebarFocus =
-                navbarPosition == NavbarPosition.left && global.dx < 220;
+                navbarPosition == NavbarPosition.left &&
+                (LeftSidebar.isFocusedNotifier.value || global.dx < 220);
             final isBottomNavbarFocus =
                 navbarPosition == NavbarPosition.bottom &&
                 BottomNavbar.isFocusedNotifier.value;

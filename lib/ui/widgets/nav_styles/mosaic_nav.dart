@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:moonfin_design/moonfin_design.dart';
 
@@ -116,7 +118,9 @@ class MosaicNav extends StatelessWidget {
       );
     }
 
-    final panelWidth = phone ? size.width - 44 : 560 * s;
+    final panelWidth = phone
+        ? math.min(size.width - 36, 460.0)
+        : math.min(560 * s, size.width - 48);
     final gap = (phone ? 10.0 : 12.0) * s;
     NavEntry? home;
     final libraries = <NavEntry>[];
@@ -181,7 +185,7 @@ class MosaicNav extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _header(s),
+                    _header(context, s),
                     SizedBox(height: gap),
                     if (home != null) ...[
                       _homeTile(home, s),
@@ -210,7 +214,7 @@ class MosaicNav extends StatelessWidget {
     );
   }
 
-  Widget _header(double s) {
+  Widget _header(BuildContext context, double s) {
     return SizedBox(
       height: 40 * s,
       child: Row(
@@ -245,19 +249,25 @@ class MosaicNav extends StatelessWidget {
           ?clock,
           if (phone) ...[
             const SizedBox(width: 8),
-            GestureDetector(
-              onTap: onClose,
-              child: Container(
+            NavFocusable(
+              semanticLabel: MaterialLocalizations.of(context).closeButtonTooltip,
+              onPressed: onClose,
+              builder: (context, focused) => AnimatedContainer(
+                duration: AppMotion.fast,
                 width: 36,
                 height: 36,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
+                  color: focused
+                      ? Colors.white
+                      : Colors.white.withValues(alpha: 0.08),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
                   Icons.close_rounded,
                   size: 22,
-                  color: Colors.white.withValues(alpha: 0.85),
+                  color: focused
+                      ? Colors.black
+                      : Colors.white.withValues(alpha: 0.85),
                 ),
               ),
             ),
@@ -302,35 +312,40 @@ class MosaicNav extends StatelessWidget {
     required Widget child,
     Gradient? gradient,
   }) {
-    return AnimatedScale(
-      scale: focused ? 1.04 : 1,
-      duration: const Duration(milliseconds: 150),
-      child: Container(
-        height: height,
-        decoration: BoxDecoration(
-          color: _kTileColor,
-          gradient: gradient,
-          borderRadius: BorderRadius.circular(radius),
-          boxShadow: focused
-              ? const [
-                  BoxShadow(color: Colors.white, spreadRadius: 3),
-                  BoxShadow(
-                    color: Color(0x99000000),
-                    blurRadius: 28,
-                    offset: Offset(0, 12),
-                  ),
-                ]
+    return RepaintBoundary(
+      child: AnimatedScale(
+        scale: focused ? 1.035 : 1,
+        duration: AppMotion.fast,
+        curve: AppMotion.enterCurve,
+        child: AnimatedContainer(
+          duration: AppMotion.fast,
+          curve: AppMotion.enterCurve,
+          height: height,
+          decoration: BoxDecoration(
+            color: _kTileColor,
+            gradient: gradient,
+            borderRadius: BorderRadius.circular(radius),
+            boxShadow: focused
+                ? const [
+                    BoxShadow(color: Colors.white, spreadRadius: 2.5),
+                    BoxShadow(
+                      color: Color(0x99000000),
+                      blurRadius: 24,
+                      offset: Offset(0, 10),
+                    ),
+                  ]
+                : null,
+          ),
+          foregroundDecoration: current && !focused
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(radius),
+                  border: Border.all(color: AppColorScheme.accent, width: 2.5),
+                )
               : null,
-        ),
-        foregroundDecoration: current && !focused
-            ? BoxDecoration(
-                borderRadius: BorderRadius.circular(radius),
-                border: Border.all(color: AppColorScheme.accent, width: 2.5),
-              )
-            : null,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(radius),
-          child: child,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: child,
+          ),
         ),
       ),
     );

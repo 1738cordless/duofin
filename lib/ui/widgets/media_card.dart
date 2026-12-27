@@ -857,10 +857,13 @@ class _CardImage extends StatelessWidget {
             ? Colors.white
             : Theme.of(context).colorScheme.primary);
     final borders = ThemeRegistry.active.borders;
-    final showGlow =
-        showBorder &&
+    final hasGlowLayer =
+        !suppressFocusBorder &&
         borders.focusGlow.isNotEmpty &&
         AppColorScheme.cardFocusGlow;
+    final showGlow = showBorder && hasGlowLayer;
+    const focusDuration = AppMotion.fast;
+    const focusCurve = AppMotion.enterCurve;
     final seerrStyle = SeerrMediaStatus.hasDot(seerrStatus)
         ? seerrBadgeStyle()
         : null;
@@ -875,29 +878,35 @@ class _CardImage extends StatelessWidget {
         fit: StackFit.expand,
         clipBehavior: Clip.none,
         children: [
-          if (showGlow)
+          if (hasGlowLayer)
             Positioned(
               top: -_focusRingInset,
               bottom: -_focusRingInset,
               left: -_focusRingInset,
               right: -_focusRingInset,
               child: IgnorePointer(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: isCircular
-                        ? AppRadius.circular(radius + _focusRingInset)
-                        : borders.cardRadius +
-                              AppRadius.circular(_focusRingInset),
-                    boxShadow: borders.focusGlow,
+                child: AnimatedOpacity(
+                  opacity: showGlow ? 1.0 : 0.0,
+                  duration: focusDuration,
+                  curve: focusCurve,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: isCircular
+                          ? AppRadius.circular(radius + _focusRingInset)
+                          : borders.cardRadius +
+                                AppRadius.circular(_focusRingInset),
+                      boxShadow: borders.focusGlow,
+                    ),
                   ),
                 ),
               ),
             ),
-          ClipRRect(
-            borderRadius: isCircular
-                ? AppRadius.circular(radius)
-                : borders.cardRadius,
-            child: Stack(
+          RepaintBoundary(
+            child: ClipRRect(
+              borderRadius: isCircular
+                  ? AppRadius.circular(radius)
+                  : borders.cardRadius,
+              child: Stack(
               fit: StackFit.expand,
               children: [
                 Container(
@@ -1080,26 +1089,32 @@ class _CardImage extends StatelessWidget {
                 ...imageOverlays,
               ],
             ),
+            ),
           ),
-          if (showBorder)
+          if (!suppressFocusBorder)
             Positioned(
               top: -_focusRingInset,
               bottom: -_focusRingInset,
               left: -_focusRingInset,
               right: -_focusRingInset,
               child: IgnorePointer(
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: isCircular
-                        ? AppRadius.circular(radius + _focusRingInset)
-                        : borders.cardRadius +
-                              AppRadius.circular(_focusRingInset),
-                    border: Border.fromBorderSide(
-                      borders.focusBorder.copyWith(
-                        color: borderColor,
-                        // Cards never draw thinner than the 3 px ring they
-                        // always had.
-                        width: math.max(3.0, borders.focusBorder.width),
+                child: AnimatedOpacity(
+                  opacity: showBorder ? 1.0 : 0.0,
+                  duration: focusDuration,
+                  curve: focusCurve,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: isCircular
+                          ? AppRadius.circular(radius + _focusRingInset)
+                          : borders.cardRadius +
+                                AppRadius.circular(_focusRingInset),
+                      border: Border.fromBorderSide(
+                        borders.focusBorder.copyWith(
+                          color: borderColor,
+                          // Cards never draw thinner than the 3 px ring they
+                          // always had.
+                          width: math.max(3.0, borders.focusBorder.width),
+                        ),
                       ),
                     ),
                   ),

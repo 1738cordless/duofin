@@ -158,6 +158,7 @@ class OfflineAwareImage extends StatelessWidget {
     Widget picture() {
       final image = Image(
         image: bounded,
+        gaplessPlayback: true,
         width: width,
         height: height,
         fit: fit,

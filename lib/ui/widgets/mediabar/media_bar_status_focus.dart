@@ -35,7 +35,9 @@ class MediaBarStatusFocus extends StatelessWidget {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (onSelect != null &&
-        (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter)) {
+        (key == LogicalKeyboardKey.select ||
+            key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.gameButtonA)) {
       onSelect!();
       return KeyEventResult.handled;
     }

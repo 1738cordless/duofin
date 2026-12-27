@@ -936,7 +936,8 @@ class _SeerrLoginCardState extends State<_SeerrLoginCard> {
     }
 
     if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select) {
+        event.logicalKey == LogicalKeyboardKey.select ||
+        event.logicalKey == LogicalKeyboardKey.gameButtonA) {
       if (!focusNode.hasFocus) focusNode.requestFocus();
       fieldKey.currentState?.openKeyboard();
       return true;
@@ -1025,7 +1026,8 @@ class _SeerrLoginCardState extends State<_SeerrLoginCard> {
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select) {
+        event.logicalKey == LogicalKeyboardKey.select ||
+        event.logicalKey == LogicalKeyboardKey.gameButtonA) {
       _setAuthType(currentAuthType);
       return KeyEventResult.handled;
     }
@@ -1079,7 +1081,8 @@ class _SeerrLoginCardState extends State<_SeerrLoginCard> {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select) {
+        event.logicalKey == LogicalKeyboardKey.select ||
+        event.logicalKey == LogicalKeyboardKey.gameButtonA) {
       _submitSignIn();
       return KeyEventResult.handled;
     }
@@ -1096,7 +1099,8 @@ class _SeerrLoginCardState extends State<_SeerrLoginCard> {
       return KeyEventResult.ignored;
     }
     if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select) {
+        event.logicalKey == LogicalKeyboardKey.select ||
+        event.logicalKey == LogicalKeyboardKey.gameButtonA) {
       _submitSignOut();
       return KeyEventResult.handled;
     }
@@ -1782,7 +1786,8 @@ class _SeerrReorderableTileState extends State<_SeerrReorderableTile> {
           return KeyEventResult.handled;
         }
         if (event.logicalKey == LogicalKeyboardKey.select ||
-            event.logicalKey == LogicalKeyboardKey.enter) {
+            event.logicalKey == LogicalKeyboardKey.enter ||
+            event.logicalKey == LogicalKeyboardKey.gameButtonA) {
           widget.onToggle(!widget.enabled);
           return KeyEventResult.handled;
         }

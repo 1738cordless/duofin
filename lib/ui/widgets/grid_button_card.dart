@@ -129,7 +129,8 @@ class _GridButtonCardState extends State<GridButtonCard> with FocusStateMixin {
               onKeyEvent: (node, event) {
                 if (event is KeyDownEvent &&
                     (event.logicalKey == LogicalKeyboardKey.select ||
-                        event.logicalKey == LogicalKeyboardKey.enter)) {
+                        event.logicalKey == LogicalKeyboardKey.enter ||
+                        event.logicalKey == LogicalKeyboardKey.gameButtonA)) {
                   widget.onTap();
                   return KeyEventResult.handled;
                 }

@@ -353,8 +353,9 @@ class _AutoFocusWrapperState extends State<_AutoFocusWrapper> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final scope = FocusScope.of(context);
-      if (scope.hasFocus) return;
-      final didFocus = scope.focusInDirection(TraversalDirection.down);
+      if (scope.hasFocus && !scope.hasPrimaryFocus) return;
+      final didFocus =
+          scope.focusInDirection(TraversalDirection.down) || scope.nextFocus();
       if (!didFocus && attempt < 15) {
         Future<void>.delayed(const Duration(milliseconds: 16), () {
           _scheduleInitialFocus(attempt: attempt + 1);

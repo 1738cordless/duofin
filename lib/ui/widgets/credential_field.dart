@@ -100,7 +100,8 @@ class _CredentialFieldState extends State<CredentialField> {
           return KeyEventResult.handled;
         }
         if (event.logicalKey == LogicalKeyboardKey.enter ||
-            event.logicalKey == LogicalKeyboardKey.select) {
+            event.logicalKey == LogicalKeyboardKey.select ||
+            event.logicalKey == LogicalKeyboardKey.gameButtonA) {
           if (!widget.enabled) return KeyEventResult.handled;
           if (!widget.focusNode.hasFocus) widget.focusNode.requestFocus();
           _tvFieldKey.currentState?.openKeyboard();
