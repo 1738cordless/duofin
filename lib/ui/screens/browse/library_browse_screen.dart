@@ -1047,10 +1047,13 @@ class _LibraryBrowseScreenState extends State<LibraryBrowseScreen>
       widget.previewStyle ?? _prefs.get(UserPreferences.libraryStyle);
 
   bool get _usesDockedPanel =>
-      _libraryStyle == LibraryStyle.docked && !_isCompact(context);
+      _libraryStyle == LibraryStyle.docked &&
+      !_isCompact(context) &&
+      MediaQuery.sizeOf(context).width >= 900;
 
   bool get _usesDockedBar =>
-      _libraryStyle == LibraryStyle.docked && _isCompact(context);
+      _libraryStyle == LibraryStyle.docked &&
+      (_isCompact(context) || MediaQuery.sizeOf(context).width < 900);
 
   /// Songs render as one flat track list where a letter jump has nowhere
   /// sensible to land, and only the name sorts line up with the letters.
@@ -2576,12 +2579,16 @@ class _LibraryHeader extends StatelessWidget {
     final titleWidget = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          libraryName,
-          style: TextStyle(
-            fontSize: 26 * desktopScale,
-            fontWeight: FontWeight.w300,
-            color: Colors.white,
+        Flexible(
+          child: Text(
+            libraryName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 26 * desktopScale,
+              fontWeight: FontWeight.w300,
+              color: Colors.white,
+            ),
           ),
         ),
         if (totalCount > 0) ...[
@@ -2604,17 +2611,26 @@ class _LibraryHeader extends StatelessWidget {
     if (!isMobile) {
       return LayoutBuilder(
         builder: (context, constraints) {
+          final tight = constraints.maxWidth < 680;
           final desiredSearchWidth = 320 * desktopScale;
-          final maxSearchWidth = (constraints.maxWidth - 220 * desktopScale) / 2;
+          final maxSearchWidth = tight
+              ? (constraints.maxWidth * 0.42)
+              : (constraints.maxWidth - 220 * desktopScale) / 2;
           final searchWidth = (desiredSearchWidth < maxSearchWidth
                   ? desiredSearchWidth
                   : maxSearchWidth)
-              .clamp(160.0, 400.0);
+              .clamp(140.0, 400.0);
 
           return Row(
             children: [
-              SizedBox(width: searchWidth),
-              Expanded(child: Center(child: titleWidget)),
+              if (!tight) SizedBox(width: searchWidth),
+              Expanded(
+                child: Align(
+                  alignment: tight ? Alignment.centerLeft : Alignment.center,
+                  child: titleWidget,
+                ),
+              ),
+              if (tight) const SizedBox(width: 12),
               SizedBox(
                 width: searchWidth,
                 child: LocalSearchField(

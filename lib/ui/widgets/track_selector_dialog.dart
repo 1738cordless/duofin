@@ -40,7 +40,9 @@ Future<T?> showStyledPlayerDialog<T>(
         builder: (context, isKeyboardVisible, _) {
           final isTv = PlatformDetection.isTV;
           final shiftUp = isKeyboardVisible && isTv;
-          final keyboardSpace = shiftUp ? 360.0 : 0.0;
+          final keyboardSpace = shiftUp
+              ? math.min(360.0, mediaQuery.size.height * 0.45)
+              : 0.0;
           final effectiveBottomInset = math.max(
             mediaQuery.viewInsets.bottom,
             keyboardSpace,
@@ -160,7 +162,7 @@ Future<T?> showStyledPlayerDialog<T>(
                     isCompactDialog ? 16 : 40,
                     20,
                     isCompactDialog ? 16 : 40,
-                    360,
+                    keyboardSpace,
                   )
                 : EdgeInsets.symmetric(
                     horizontal: isCompactDialog ? 16 : 40,

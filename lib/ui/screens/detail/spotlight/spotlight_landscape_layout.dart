@@ -38,10 +38,14 @@ class SpotlightLandscapeLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final scale = prefs.get(UserPreferences.desktopUiScale).scaleFactor;
-    final heroWidth = heroWidthFor(size);
     final hasLeftSidebar =
         prefs.get(UserPreferences.navbarPosition) == NavbarPosition.left;
     final leftPadding = hasLeftSidebar ? 120.0 : 40.0;
+    final availableWidth = (size.width - leftPadding - 40.0).clamp(
+      0.0,
+      double.infinity,
+    );
+    final heroWidth = heroWidthFor(size).clamp(0.0, availableWidth);
 
     return Stack(
       fit: StackFit.expand,

@@ -733,6 +733,7 @@ class _NouveauPrimaryButtonState extends State<_NouveauPrimaryButton> {
         if (event is KeyDownEvent &&
             (event.logicalKey == LogicalKeyboardKey.select ||
                 event.logicalKey == LogicalKeyboardKey.enter ||
+                event.logicalKey == LogicalKeyboardKey.gameButtonA ||
                 event.logicalKey == LogicalKeyboardKey.space)) {
           action.onPressed();
 

@@ -9,7 +9,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:moonfin/l10n/app_localizations.dart';
 import 'package:moonfin/preference/user_preferences.dart';
+import 'package:moonfin/ui/screens/detail/modern/modern_landscape_layout.dart';
+import 'package:moonfin/ui/screens/detail/modern/widgets/details_tab_bar.dart';
 import 'package:moonfin/ui/screens/detail/modern/widgets/season_card.dart';
+import 'package:moonfin/ui/screens/detail/spotlight/spotlight_landscape_layout.dart';
 import 'package:moonfin/ui/screens/playback/osd_buttons.dart';
 import 'package:moonfin/ui/screens/settings/live_preview/settings_live_preview.dart';
 import 'package:moonfin/ui/theme/app_theme.dart';
@@ -243,5 +246,81 @@ void main() {
   test('AppTheme keeps Material fallback focusColor transparent', () {
     final theme = AppTheme.buildTheme(ThemeRegistry.active);
     expect(theme.focusColor, Colors.transparent);
+  });
+
+  testWidgets(
+    'ModernLandscapeLayout and SpotlightLandscapeLayout fit 640x480 4:3 without overflow',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(640, 480));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final prefs = GetIt.instance<UserPreferences>();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ModernLandscapeLayout(
+              backdrop: const SizedBox.shrink(),
+              hero: const SizedBox(height: 120, child: Text('Hero')),
+              upNext: const SizedBox(height: 90, child: Text('Up Next')),
+              tabBar: null,
+              tabContent: const SizedBox(height: 100, child: Text('Content')),
+              topInset: 24,
+              isBoxSet: true,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SpotlightLandscapeLayout(
+              backdrop: const SizedBox.shrink(),
+              hero: const SizedBox(height: 120, child: Text('Spotlight Hero')),
+              cards: const SizedBox(height: 100, child: Text('Cards')),
+              topInset: 24,
+              prefs: prefs,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets('DetailsTabBar activates tabs with gameButtonA', (tester) async {
+    int selected = 0;
+    final nodes = [FocusNode(), FocusNode()];
+    addTearDown(() {
+      for (final n in nodes) {
+        n.dispose();
+      }
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DetailsTabBar(
+            labels: const ['Seasons', 'Cast'],
+            selectedIndex: 0,
+            onSelect: (index) => selected = index,
+            focusNodeFor: (index) => nodes[index],
+          ),
+        ),
+      ),
+    );
+
+    nodes[0].requestFocus();
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+    await tester.pump();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.gameButtonA);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonA);
+    await tester.pump();
+    expect(selected, 1);
   });
 }

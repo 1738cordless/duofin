@@ -1013,7 +1013,9 @@ class _SetupWizardScreenState extends State<SetupWizardScreen> {
                       selected: selected,
                       focusNodes: optionNodes,
                       onNavigateUp: () => _skipNode.requestFocus(),
-                      onNavigateDown: () => _nextNode.requestFocus(),
+                      onNavigateDown: step == SetupStep.tour
+                          ? null
+                          : () => _nextNode.requestFocus(),
                     ),
                     const SizedBox(height: 6),
                     Text(
@@ -1808,8 +1810,11 @@ class _ChipStripState extends State<_ChipStrip> {
                     return KeyEventResult.handled;
                   }
                   if (key == LogicalKeyboardKey.arrowDown) {
-                    widget.onNavigateDown?.call();
-                    return KeyEventResult.handled;
+                    if (widget.onNavigateDown != null) {
+                      widget.onNavigateDown!();
+                      return KeyEventResult.handled;
+                    }
+                    return KeyEventResult.ignored;
                   }
                   return KeyEventResult.ignored;
                 },

@@ -783,9 +783,10 @@ class _SearchScreenState extends State<SearchScreen>
       _searchFocus.requestFocus();
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select) {
-      _toggleVoiceSearch();
+    if (event.logicalKey.isSelectKey) {
+      if (event is KeyDownEvent) {
+        _toggleVoiceSearch();
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -822,10 +823,11 @@ class _SearchScreenState extends State<SearchScreen>
       _voiceFocus.requestFocus();
       return KeyEventResult.handled;
     }
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select) {
-      if (!_searchFocus.hasFocus) _searchFocus.requestFocus();
-      _searchTvFieldKey.currentState?.openKeyboard();
+    if (event.logicalKey.isSelectKey) {
+      if (event is KeyDownEvent) {
+        if (!_searchFocus.hasFocus) _searchFocus.requestFocus();
+        _searchTvFieldKey.currentState?.openKeyboard();
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;

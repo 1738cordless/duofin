@@ -1972,7 +1972,9 @@ class _MediaBarState extends State<MediaBar>
                         ),
                       ),
                     ),
-                  if (currentItem != null && (!isMobile || isTablet))
+                  if (currentItem != null &&
+                      (!isMobile || isTablet) &&
+                      (widget.height - widget.rowPeek - chrome.bottom) >= 430)
                     Positioned(
                       top: g.logoTop,
                       left: logoLeftInset,
@@ -2038,7 +2040,9 @@ class _MediaBarState extends State<MediaBar>
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (isMobile && !isTablet)
+                              if ((isMobile && !isTablet) ||
+                                  (widget.height - widget.rowPeek - chrome.bottom) <
+                                      430)
                                 Padding(
                                   padding: const EdgeInsets.only(
                                     left: 16,
@@ -2875,11 +2879,20 @@ class _MediaBarState extends State<MediaBar>
     );
   }
 
-  MakdMetrics _makdMetrics(BuildContext context) => MakdMetrics(
-    Size(MediaQuery.sizeOf(context).width, widget.height),
-    rowPeek: widget.rowPeek,
-    topInset: mobileChromeInsets(context, widget.prefs, widget.height).top,
-  );
+  MakdMetrics _makdMetrics(BuildContext context) {
+    final mobileTop = mobileChromeInsets(context, widget.prefs, widget.height).top;
+    final desktopTop =
+        !PlatformDetection.useMobileUi &&
+            widget.prefs.get(UserPreferences.navbarPosition) ==
+                NavbarPosition.top
+        ? topBarInset(context, widget.prefs)
+        : 0.0;
+    return MakdMetrics(
+      Size(MediaQuery.sizeOf(context).width, widget.height),
+      rowPeek: widget.rowPeek,
+      topInset: math.max(mobileTop, desktopTop),
+    );
+  }
 
   /// MakD's art and wash. A trailer plays full screen, with the art, the wash
   /// and the text all stepped aside.

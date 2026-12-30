@@ -54,18 +54,19 @@ class ModernLandscapeLayout extends StatelessWidget {
     required bool isBoxSet,
   }) {
     final width = MediaQuery.sizeOf(context).width;
-    final wanted = hasUpNext
+    final room =
+        width -
+        MediaQuery.paddingOf(context).horizontal -
+        _leftPadding -
+        _rightPadding;
+    final stackUpNext = hasUpNext && room < 680.0;
+    final wanted = (hasUpNext && !stackUpNext)
         ? (isBoxSet
               ? (width * 0.70).clamp(450.0, 950.0)
               : (width * 0.50).clamp(360.0, 680.0))
         : (width * 0.85).clamp(450.0, 1100.0);
     // A column wider than its row still draws past the row's edge, but the
     // part that sticks out takes no taps.
-    final room =
-        width -
-        MediaQuery.paddingOf(context).horizontal -
-        _leftPadding -
-        _rightPadding;
     return min(wanted, max(0.0, room));
   }
 
@@ -73,9 +74,14 @@ class ModernLandscapeLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasUpNext = upNext != null;
     final scale = GetIt.instance<UserPreferences>().get(UserPreferences.desktopUiScale).scaleFactor;
-    final heroWidth = heroWidthFor(context, hasUpNext: hasUpNext, isBoxSet: isBoxSet);
-
     final leftPadding = _leftPadding;
+    final room =
+        MediaQuery.sizeOf(context).width -
+        MediaQuery.paddingOf(context).horizontal -
+        leftPadding -
+        _rightPadding;
+    final stackUpNext = hasUpNext && room < 680.0;
+    final heroWidth = heroWidthFor(context, hasUpNext: hasUpNext, isBoxSet: isBoxSet);
 
     return Stack(
       fit: StackFit.expand,
@@ -101,41 +107,74 @@ class ModernLandscapeLayout extends StatelessWidget {
                       _rightPadding,
                       0,
                     ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: heroWidth,
-                          child: Column(
+                    child: stackUpNext
+                        ? Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              ?aboveHero,
-                              if (aboveHero != null) const SizedBox(height: 10),
-                              hero,
-                            ],
-                          ),
-                        ),
-                        if (upNext != null)
-                          Expanded(
-                            child: Align(
-                              alignment: isBoxSet ? Alignment.topRight : Alignment.topCenter,
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                  top: isBoxSet
-                                      ? 24.0 / scale
-                                      : (aboveHero != null ? 48.0 / scale : 0.0),
-                                ),
-                                child: ConstrainedBox(
-                                  constraints:
-                                      const BoxConstraints(maxWidth: 310),
-                                  child: upNext,
+                              SizedBox(
+                                width: heroWidth,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ?aboveHero,
+                                    if (aboveHero != null)
+                                      const SizedBox(height: 10),
+                                    hero,
+                                  ],
                                 ),
                               ),
-                            ),
+                              const SizedBox(height: 14),
+                              ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 360,
+                                ),
+                                child: upNext,
+                              ),
+                            ],
+                          )
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SizedBox(
+                                width: heroWidth,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    ?aboveHero,
+                                    if (aboveHero != null)
+                                      const SizedBox(height: 10),
+                                    hero,
+                                  ],
+                                ),
+                              ),
+                              if (upNext != null)
+                                Expanded(
+                                  child: Align(
+                                    alignment: isBoxSet
+                                        ? Alignment.topRight
+                                        : Alignment.topCenter,
+                                    child: Padding(
+                                      padding: EdgeInsets.only(
+                                        top: isBoxSet
+                                            ? 24.0 / scale
+                                            : (aboveHero != null
+                                                  ? 48.0 / scale
+                                                  : 0.0),
+                                      ),
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 310,
+                                        ),
+                                        child: upNext,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
-                    ),
                   ),
                   if (tabBar != null)
                     Padding(

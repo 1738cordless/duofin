@@ -4687,9 +4687,14 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                                   (!PlatformDetection.useLeanbackUi &&
                                       !_transportDocked &&
                                       !_partyHoldsStart)
-                                  ? () => Positioned.fill(
-                                      top:
-                                          DeviceHinge.laptopFoldY(context) ?? 0,
+                                  ? () => Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      top: math.max(
+                                        DeviceHinge.laptopFoldY(context) ?? 0.0,
+                                        _topOverlayHeight ?? 64.0,
+                                      ),
+                                      bottom: _bottomOverlayHeight ?? 176.0,
                                       child: Center(
                                         child: _leftToRight(
                                           _buildCenterTransportControls(),
@@ -6620,9 +6625,10 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
         }
         if (key == LogicalKeyboardKey.arrowUp) {
           _scheduleHide();
-          if (moveDown &&
-              (_isSkipSegmentButtonVisible || _isCinemaSkipVisible)) {
-            _focusTvSkipSegment();
+          if (moveDown) {
+            if (_isSkipSegmentButtonVisible || _isCinemaSkipVisible) {
+              _focusTvSkipSegment();
+            }
           } else {
             _tvSeekbarFocus.requestFocus();
           }

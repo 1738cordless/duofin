@@ -610,13 +610,11 @@ class _LeftSidebarState extends State<LeftSidebar> with RouteAware {
           if (success) {
             return KeyEventResult.handled;
           }
-          if (PlatformDetection.isTV) {
+          if (PlatformDetection.isTV || _isExpanded) {
             return KeyEventResult.handled;
           }
-        } else {
-          if (PlatformDetection.isTV) {
-            return KeyEventResult.handled;
-          }
+        } else if (PlatformDetection.isTV || _isExpanded) {
+          return KeyEventResult.handled;
         }
       }
       if (event.logicalKey == LogicalKeyboardKey.arrowUp &&

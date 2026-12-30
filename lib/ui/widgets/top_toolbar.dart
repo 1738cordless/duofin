@@ -596,11 +596,11 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
             .map((n) {
               final box = n.context!.findRenderObject() as RenderBox?;
               final pos = box?.localToGlobal(Offset.zero);
-              return (node: n, x: pos?.dx ?? -1.0);
+              return (node: n, x: pos?.dx);
             })
-            .where((item) => item.x > 0)
+            .where((item) => item.x != null)
             .toList()
-          ..sort((a, b) => a.x.compareTo(b.x));
+          ..sort((a, b) => a.x!.compareTo(b.x!));
 
     final index = nodes.indexWhere((e) => e.node == primary);
     if (index < 0) return false;
@@ -608,7 +608,17 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
         ? index + 1
         : index - 1;
     if (nextIndex < 0 || nextIndex >= nodes.length) return false;
-    nodes[nextIndex].node.requestFocus();
+    final nextNode = nodes[nextIndex].node;
+    nextNode.requestFocus();
+    final nextContext = nextNode.context;
+    if (nextContext != null) {
+      Scrollable.ensureVisible(
+        nextContext,
+        alignment: 0.5,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
+      );
+    }
     return true;
   }
 
@@ -954,7 +964,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
     final isTV = PlatformDetection.useLeanbackUi;
     final isMobile = PlatformDetection.useMobileUi;
     final size = MediaQuery.sizeOf(context);
-    final isLandscape = size.width > size.height;
+    final useCenteredStack = size.width >= 900;
     final hPad = isTV
         ? _kOverscanH
         : isMobile
@@ -1090,8 +1100,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                   }
                 }
               }
-              if ((PlatformDetection.isTV || PlatformDetection.isDesktop) &&
-                  event is KeyDownEvent &&
+              if (event.isActionable &&
                   (event.logicalKey == LogicalKeyboardKey.arrowLeft ||
                       event.logicalKey == LogicalKeyboardKey.arrowRight)) {
                 final direction =
@@ -1116,7 +1125,7 @@ class _TopToolbarState extends State<TopToolbar> with RouteAware {
                           vPad: vPad,
                           showClock: showClock,
                         )
-                      : isLandscape
+                      : useCenteredStack
                       ? SizedBox(
                           height: toolbarHeight - (vPad * 2),
                           child: Stack(

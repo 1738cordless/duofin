@@ -481,9 +481,14 @@ class _ReelNavState extends State<ReelNav> with SingleTickerProviderStateMixin {
             if (widget.controllerMode || !phone)
               Positioned(
                 left: windowLeft,
+                right: windowLeft,
                 bottom: bottomInset + (compactHeight ? 12 : 20),
                 child: IgnorePointer(
-                  child: _ReelControllerHint(scale: s),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: _ReelControllerHint(scale: s),
+                  ),
                 ),
               )
             else if (phone && widget.hint != null)

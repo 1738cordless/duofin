@@ -272,13 +272,14 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       return false;
     }
-    if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select) {
-      if (!focusNode.hasFocus) focusNode.requestFocus();
-      if (focusNode == _usernameFocus) {
-        _usernameTvFieldKey.currentState?.openKeyboard();
-      } else if (focusNode == _passwordFocus) {
-        _passwordTvFieldKey.currentState?.openKeyboard();
+    if (event.logicalKey.isSelectKey) {
+      if (event is KeyDownEvent) {
+        if (!focusNode.hasFocus) focusNode.requestFocus();
+        if (focusNode == _usernameFocus) {
+          _usernameTvFieldKey.currentState?.openKeyboard();
+        } else if (focusNode == _passwordFocus) {
+          _passwordTvFieldKey.currentState?.openKeyboard();
+        }
       }
       return true;
     }

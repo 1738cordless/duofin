@@ -235,9 +235,9 @@ Widget buildSettingsSelectionBubble(
   final invert = focused && settingsTileInvertsOnFocus;
   // ListTile hands its trailing whatever width it asks for and leaves the
   // title the rest, so an uncapped long label crushes the title to a sliver.
-  final maxBubbleWidth = (MediaQuery.sizeOf(context).width * 0.36).clamp(
-    88.0,
-    220.0,
+  final maxBubbleWidth = (MediaQuery.sizeOf(context).width * 0.24).clamp(
+    78.0,
+    200.0,
   );
   return Container(
     constraints: BoxConstraints(maxWidth: maxBubbleWidth),
@@ -708,13 +708,30 @@ class SettingsPickerDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tight = MediaQuery.sizeOf(context).width < 880;
     return SimpleDialog(
       backgroundColor: settingsPickerBackground(context),
-      titlePadding: const EdgeInsets.fromLTRB(24, 22, 24, 12),
-      contentPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+      insetPadding: tight
+          ? const EdgeInsets.symmetric(horizontal: 10, vertical: 16)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+      titlePadding: EdgeInsets.fromLTRB(
+        tight ? 16 : 24,
+        tight ? 16 : 22,
+        tight ? 16 : 24,
+        10,
+      ),
+      contentPadding: EdgeInsets.fromLTRB(
+        tight ? 8 : 12,
+        0,
+        tight ? 8 : 12,
+        12,
+      ),
       title: Text(
         title,
-        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        style: TextStyle(
+          fontSize: tight ? 16 : 18,
+          fontWeight: FontWeight.w700,
+        ),
       ),
       children: children,
     );

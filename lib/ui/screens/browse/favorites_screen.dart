@@ -1005,6 +1005,9 @@ class _FocusedItemHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).height < 540) {
+      return const SizedBox.shrink();
+    }
     final hudHeight =
         (showLabels ? 105.0 : 86.0) * _desktopUiScaleFactor();
     return SizedBox(
@@ -1029,17 +1032,29 @@ class _FocusedItemHud extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 2),
-                  _MetadataRow(item: item!),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: _MetadataRow(item: item!),
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  RatingsRow(
-                    ratings: ratings,
-                    communityRating: item!.communityRating,
-                    criticRating: item!.criticRating,
-                    personalRating: item!.personalRating,
-                    enableAdditionalRatings: enableAdditionalRatings,
-                    enabledRatings: enabledRatings,
-                    showLabels: showLabels,
-                    showBadges: showBadges,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: RatingsRow(
+                        ratings: ratings,
+                        communityRating: item!.communityRating,
+                        criticRating: item!.criticRating,
+                        personalRating: item!.personalRating,
+                        enableAdditionalRatings: enableAdditionalRatings,
+                        enabledRatings: enabledRatings,
+                        showLabels: showLabels,
+                        showBadges: showBadges,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 2),
                 ],

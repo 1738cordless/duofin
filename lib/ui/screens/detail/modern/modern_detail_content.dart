@@ -5427,7 +5427,8 @@ class _DetailsContainerState extends State<_DetailsContainer> with FocusStateMix
 
         if (event is KeyDownEvent) {
           if (event.logicalKey == LogicalKeyboardKey.enter ||
-              event.logicalKey == LogicalKeyboardKey.select) {
+              event.logicalKey == LogicalKeyboardKey.select ||
+              event.logicalKey == LogicalKeyboardKey.gameButtonA) {
             if (focused == widget.audioButtonFocusNode ||
                 focused == widget.subtitleButtonFocusNode) {
               return KeyEventResult.ignored;

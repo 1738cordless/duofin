@@ -322,6 +322,7 @@ class NouveauSeasonSelectorState extends State<NouveauSeasonSelector>
     if (event is KeyDownEvent &&
         (key == LogicalKeyboardKey.enter ||
             key == LogicalKeyboardKey.select ||
+            key == LogicalKeyboardKey.gameButtonA ||
             key == LogicalKeyboardKey.space)) {
       _showPhoneMenu();
 

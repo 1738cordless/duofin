@@ -228,7 +228,8 @@ class _DetailsTabItemState extends State<_DetailsTabItem> {
       }
       return KeyEventResult.handled;
     } else if (event.logicalKey == LogicalKeyboardKey.enter ||
-        event.logicalKey == LogicalKeyboardKey.select) {
+        event.logicalKey == LogicalKeyboardKey.select ||
+        event.logicalKey == LogicalKeyboardKey.gameButtonA) {
       // Activate on press only so holding select does not reselect on repeat.
       if (event is KeyDownEvent) {
         widget.onSelect();

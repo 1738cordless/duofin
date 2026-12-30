@@ -922,7 +922,7 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
         }
       },
       child: Container(
-        height: compactHeight || isTightWide ? 46 : 56,
+        height: compactHeight || isTightWide ? 54 : 56,
         padding: EdgeInsets.only(bottom: compactHeight || isTightWide ? 4 : 6),
         decoration: BoxDecoration(
           border: Border(
@@ -943,6 +943,10 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
                 skipTraversal: true,
                 child: BackButton(
                   color: AppColorScheme.onSurface,
+                  style: const ButtonStyle(
+                    visualDensity: VisualDensity.compact,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   onPressed: _closeSettingsPanel,
                 ),
               ),
@@ -1097,7 +1101,7 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
         // descriptions get longer or shorter.
         inspector(
           height: tight
-              ? 112.0 + MediaQuery.textScalerOf(context).scale(24.0)
+              ? (MediaQuery.sizeOf(context).height * 0.25).clamp(96.0, 128.0)
               : _inspectorFixedHeight +
                     MediaQuery.textScalerOf(context).scale(
                       _inspectorTextHeight,

@@ -54,6 +54,9 @@ class NouveauLandscapeLayout extends StatelessWidget {
 
     final compactHeroFrameHeight =
         compactHeroHeight + resolvedHeroPadding.vertical;
+    final effectiveCompactHeroHeight = compactHeroFrameHeight > size.height * 0.68
+        ? size.height * 0.68
+        : compactHeroFrameHeight;
 
     return Stack(
       fit: StackFit.expand,
@@ -73,8 +76,10 @@ class NouveauLandscapeLayout extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(
-                          height: compactHeroFrameHeight,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: effectiveCompactHeroHeight,
+                          ),
                           child: Padding(padding: heroPadding, child: hero),
                         ),
 

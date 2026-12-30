@@ -1576,7 +1576,7 @@ class HomeRowListState extends State<HomeRowList>
         ? (fullScreenRows ? 95.0 : (navbarIsTop ? 45.0 : 15.0))
         : (navbarIsTop
               ? (PlatformDetection.useMobileUi ? 60.0 : 80.0)
-              : (fullScreenRows ? 0.0 : 80.0));
+              : 0.0);
 
     final listTopPadding = includeMediaBar || firstRowBand
         ? 0.0
@@ -3128,6 +3128,10 @@ class HomeRowListState extends State<HomeRowList>
   }
 
   void _navigateFromMediaBarToNavbar() {
+    if (widget.prefs.get(UserPreferences.navbarPosition) ==
+        NavbarPosition.bottom) {
+      return;
+    }
     widget.onItemSelected(null, preserveBackground: _isAyaMode());
     if (_scrollController.hasClients && _scrollController.offset > 0) {
       unawaited(
@@ -4354,6 +4358,9 @@ class HomeRowListState extends State<HomeRowList>
 
     if (_isMediaBarIncluded()) {
       if (current == _mediaBarFocusNode) return KeyEventResult.ignored;
+      if (_activeFocusedRowIndex != null && _activeFocusedRowIndex! > 0) {
+        return KeyEventResult.ignored;
+      }
       unawaited(_moveFocusFromRowsToMediaBar());
       return KeyEventResult.handled;
     }
@@ -5402,7 +5409,7 @@ class HomeRowListState extends State<HomeRowList>
         ? (fullScreenRows ? 95.0 : (navbarIsTop ? 45.0 : 15.0))
         : (navbarIsTop
               ? (PlatformDetection.useMobileUi ? 60.0 : 80.0)
-              : (fullScreenRows ? 0.0 : 80.0));
+              : 0.0);
   }
 
   double _infoTopPadding() {
@@ -5414,9 +5421,13 @@ class HomeRowListState extends State<HomeRowList>
 
   /// Where Classic rows start with no band above them. A host's top bar hangs
   /// below the navbar, so there they start under it.
-  double get _classicRowsTop => widget.topBar == null
-      ? _safeTop + 56
-      : math.max(_safeTop + 56, _infoTopPadding());
+  double get _classicRowsTop {
+    final navbarHeight = _rowsNavbarHeight();
+    final baseTop = navbarHeight > 0 ? _safeTop + navbarHeight : _safeTop + 12;
+    return widget.topBar == null
+        ? baseTop
+        : math.max(baseTop, _infoTopPadding());
+  }
 
   Widget _buildRows(BuildContext context) {
     final rowsStale = _rowsStale;

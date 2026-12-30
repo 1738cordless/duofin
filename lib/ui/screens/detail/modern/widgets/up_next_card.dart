@@ -206,34 +206,66 @@ class _UpNextCardState extends State<UpNextCard> {
                       ),
                     ),
                     if (hasDescription)
-                      IntrinsicHeight(
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(
-                              child: Padding(
-                                padding:
-                                    const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Text(
-                                      widget.description!,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textTheme.bodySmall
-                                          ?.copyWith(color: muted),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          if (constraints.maxWidth < 260) {
+                            return Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    widget.description!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: muted,
                                     ),
-                                    const SizedBox(height: 12),
-                                    _progressRow(textTheme, muted),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  _progressRow(textTheme, muted),
+                                ],
                               ),
+                            );
+                          }
+                          return IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      16,
+                                      0,
+                                      16,
+                                      14,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        Text(
+                                          widget.description!,
+                                          maxLines: 3,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: textTheme.bodySmall?.copyWith(
+                                            color: muted,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        _progressRow(textTheme, muted),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                _thumbnail(),
+                              ],
                             ),
-                            _thumbnail(),
-                          ],
-                        ),
+                          );
+                        },
                       )
                     else ...[
                       Padding(
