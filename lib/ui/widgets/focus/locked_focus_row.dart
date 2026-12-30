@@ -316,7 +316,7 @@ class LockedFocusRowState<T> extends State<LockedFocusRow<T>>
   double _scrollOffsetFor(int index, {double drift = 0}) =>
       _offsetOf(index) - widget.leadingPadding - widget.focusOutset + drift;
 
-  void _scrollToIndex(int index) {
+  void _scrollToIndex(int index, {bool rapid = false}) {
     if (widget.glide != null) {
       widget.glide!.moveTo(index);
       _runGlide();
@@ -327,6 +327,7 @@ class LockedFocusRowState<T> extends State<LockedFocusRow<T>>
     scrollListToOffset(
       _scrollController,
       _scrollOffsetFor(index, drift: drift),
+      duration: rapid ? const Duration(milliseconds: 110) : null,
     ).whenComplete(() {
       // The glide itself can leave a card behind mid-shrink, so check again
       // once it stops.
@@ -472,9 +473,10 @@ class LockedFocusRowState<T> extends State<LockedFocusRow<T>>
       final movesToNextIndex = key.isRightKey != isRtl;
       if (movesToNextIndex) {
         if (_focusedIndex < widget.items.length - 1) {
-          widget.glide?.held = event is KeyRepeatEvent;
+          final isRepeat = event is KeyRepeatEvent;
+          widget.glide?.held = isRepeat;
           _setFocusedIndex(_focusedIndex + 1);
-          _scrollToIndex(_focusedIndex);
+          _scrollToIndex(_focusedIndex, rapid: isRepeat);
           return KeyEventResult.handled;
         }
         final edge = isRtl ? widget.onLeftEdge : widget.onRightEdge;
@@ -485,9 +487,10 @@ class LockedFocusRowState<T> extends State<LockedFocusRow<T>>
         return KeyEventResult.handled;
       } else {
         if (_focusedIndex > 0) {
-          widget.glide?.held = event is KeyRepeatEvent;
+          final isRepeat = event is KeyRepeatEvent;
+          widget.glide?.held = isRepeat;
           _setFocusedIndex(_focusedIndex - 1);
-          _scrollToIndex(_focusedIndex);
+          _scrollToIndex(_focusedIndex, rapid: isRepeat);
           return KeyEventResult.handled;
         }
         final edge = isRtl ? widget.onRightEdge : widget.onLeftEdge;

@@ -11,7 +11,10 @@ import 'package:moonfin/l10n/app_localizations.dart';
 import 'package:moonfin/preference/user_preferences.dart';
 import 'package:moonfin/ui/screens/detail/modern/widgets/season_card.dart';
 import 'package:moonfin/ui/screens/playback/osd_buttons.dart';
+import 'package:moonfin/ui/screens/settings/live_preview/settings_live_preview.dart';
+import 'package:moonfin/ui/theme/app_theme.dart';
 import 'package:moonfin/ui/widgets/focus/dpad_list_tile.dart';
+import 'package:moonfin/ui/widgets/settings/settings_preview_scope.dart';
 import 'package:moonfin/util/focus/dpad_keys.dart';
 import 'package:moonfin/util/focus/gamepad/gamepad_key_synthesizer.dart';
 import 'package:moonfin/util/focus/input_mode_tracker.dart';
@@ -177,5 +180,68 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.gameButtonA);
     await tester.pump();
     expect(tapped, 1);
+  });
+
+  testWidgets(
+    '4:3 SettingsPreviewScenes and compact inspector fit cleanly with controller',
+    (tester) async {
+      final controller = SettingsPreviewController();
+      addTearDown(controller.dispose);
+      final scenesFocus = FocusNode();
+      addTearDown(scenesFocus.dispose);
+
+      controller.focus(
+        const SettingsPreviewEntry(
+          title: 'Theme',
+          description: 'Preview live appearance styles on 4:3 displays.',
+          prefKey: 'app_theme',
+        ),
+      );
+
+      await tester.binding.setSurfaceSize(const Size(640, 480));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: const [Locale('en')],
+          home: Scaffold(
+            body: SettingsPreviewScope(
+              controller: controller,
+              child: SizedBox(
+                width: 310,
+                height: 400,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SettingsPreviewScenes(
+                      controller: controller,
+                      focusNode: scenesFocus,
+                    ),
+                    const SizedBox(height: 10),
+                    const SettingsPreviewInspector(compact: true),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(controller.scene, SettingsPreviewScene.home);
+
+      scenesFocus.requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      expect(controller.scene, SettingsPreviewScene.details);
+    },
+  );
+
+  test('AppTheme keeps Material fallback focusColor transparent', () {
+    final theme = AppTheme.buildTheme(ThemeRegistry.active);
+    expect(theme.focusColor, Colors.transparent);
   });
 }

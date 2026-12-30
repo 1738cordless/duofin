@@ -86,14 +86,9 @@ class GlassFocusHalo extends StatelessWidget {
         boxShadow: focused && apple
             ? const [
                 BoxShadow(
-                  color: Color(0x38FFFFFF),
+                  color: Color(0x40000000),
                   blurRadius: 10,
-                  spreadRadius: 0.5,
-                ),
-                BoxShadow(
-                  color: Color(0x4D000000),
-                  blurRadius: 12,
-                  offset: Offset(0, 6),
+                  offset: Offset(0, 4),
                 ),
               ]
             : null,

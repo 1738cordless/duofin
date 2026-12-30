@@ -336,7 +336,9 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
   /// while categories are being browsed.
   bool _topBarFocused = true;
   bool _hasSidePreview = false;
-  bool _compactPreviewExpanded = false;
+  bool _compactPreviewExpanded = true;
+  bool? _previewPaneSideBySide;
+  bool? _previewPaneTight;
 
   bool get _tv => PlatformDetection.useLeanbackUi;
   bool get _phone => PlatformDetection.useMobileUi;
@@ -805,8 +807,8 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
       child: LayoutBuilder(
         builder: (context, constraints) {
           final showSidePreview =
-              constraints.maxWidth >= 880 &&
-              constraints.maxHeight >= 460 &&
+              constraints.maxWidth >= 600 &&
+              constraints.maxHeight >= 400 &&
               !DeviceHinge.isLaptopPosture(context);
           _hasSidePreview = showSidePreview;
           if (showSidePreview) {
@@ -888,10 +890,28 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
     Widget list,
     BoxConstraints constraints,
   ) {
-    final listWidth = (constraints.maxWidth * 0.40).clamp(320.0, 440.0);
-    final searchWidth = (constraints.maxWidth * 0.21).clamp(168.0, 230.0);
+    final isTightWide = constraints.maxWidth < 880;
+    final listWidth = isTightWide
+        ? (constraints.maxWidth * 0.46).clamp(248.0, 344.0)
+        : (constraints.maxWidth * 0.40).clamp(320.0, 440.0);
+    final searchWidth = isTightWide
+        ? (constraints.maxWidth * 0.22).clamp(112.0, 168.0)
+        : (constraints.maxWidth * 0.21).clamp(168.0, 230.0);
     final compactHeight = constraints.maxHeight < 560;
-    final horizontalPad = constraints.maxWidth < 1040 ? 20.0 : 32.0;
+    final horizontalPad = isTightWide
+        ? 14.0
+        : (constraints.maxWidth < 1040 ? 20.0 : 32.0);
+    final paneSideBySide = compactHeight && !isTightWide;
+    if (_previewPaneSideBySide != paneSideBySide ||
+        _previewPaneTight != isTightWide) {
+      _previewPaneSideBySide = paneSideBySide;
+      _previewPaneTight = isTightWide;
+      _previewPane = null;
+    }
+    final panelBorder = Border.all(
+      color: AppColorScheme.onSurface.withValues(alpha: 0.09),
+      width: 1,
+    );
 
     final topBar = Focus(
       canRequestFocus: false,
@@ -901,8 +921,17 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
           setState(() => _topBarFocused = focused);
         }
       },
-      child: SizedBox(
-        height: compactHeight ? 48 : 56,
+      child: Container(
+        height: compactHeight || isTightWide ? 46 : 56,
+        padding: EdgeInsets.only(bottom: compactHeight || isTightWide ? 4 : 6),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: AppColorScheme.onSurface.withValues(alpha: 0.07),
+              width: 1,
+            ),
+          ),
+        ),
         child: Row(
           children: [
             // A TV leaves with its remote's Back, but desktop/handhelds show a
@@ -917,19 +946,22 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
                   onPressed: _closeSettingsPanel,
                 ),
               ),
-              const SizedBox(width: 6),
+              SizedBox(width: isTightWide ? 2 : 6),
             ],
-            Text(
-              l10n.settings,
-              style: TextStyle(
-                fontSize: compactHeight ? 20 : 24,
-                fontWeight: FontWeight.w600,
-                color: AppColorScheme.onSurface,
+            if (!isTightWide || constraints.maxWidth >= 680) ...[
+              Text(
+                l10n.settings,
+                style: TextStyle(
+                  fontSize: compactHeight || isTightWide ? 18 : 24,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.3,
+                  color: AppColorScheme.onSurface,
+                ),
               ),
-            ),
-            SizedBox(width: compactHeight ? 14 : 24),
+              SizedBox(width: isTightWide ? 10 : (compactHeight ? 14 : 24)),
+            ],
             Expanded(child: Center(child: pill)),
-            const SizedBox(width: 12),
+            SizedBox(width: isTightWide ? 8 : 12),
             SizedBox(
               width: searchWidth,
               child: Focus(
@@ -951,36 +983,50 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
         child: Padding(
           padding: EdgeInsets.fromLTRB(
             horizontalPad,
-            compactHeight ? 12 : 20,
+            compactHeight || isTightWide ? 10 : 20,
             horizontalPad,
-            compactHeight ? 14 : 24,
+            compactHeight || isTightWide ? 12 : 24,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               topBar,
-              SizedBox(height: compactHeight ? 12 : 18),
+              SizedBox(height: compactHeight || isTightWide ? 10 : 18),
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     SizedBox(
                       width: listWidth,
-                      child: ClipRRect(
-                        borderRadius: AppRadius.circular(20),
-                        child: ColoredBox(
-                          color: AppColorScheme.surface,
-                          child: list,
+                      child: DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          borderRadius: AppRadius.circular(
+                            isTightWide ? 16 : 20,
+                          ),
+                          border: panelBorder,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: AppRadius.circular(
+                            isTightWide ? 16 : 20,
+                          ),
+                          child: ColoredBox(
+                            color: AppColorScheme.surface,
+                            child: list,
+                          ),
                         ),
                       ),
                     ),
-                    SizedBox(width: compactHeight ? 16 : 24),
+                    SizedBox(width: isTightWide ? 12 : (compactHeight ? 16 : 24)),
                     Expanded(
                       // A frame after the list, so opening Settings doesn't
                       // wait on both.
                       child: _previewPane ??= StaggeredBuild(
-                        builder: (ctx) =>
-                            _buildPreviewPane(ctx, sideBySide: compactHeight),
+                        builder: (ctx) => _buildPreviewPane(
+                          ctx,
+                          sideBySide: paneSideBySide,
+                          tight: isTightWide,
+                        ),
                       ),
                     ),
                   ],
@@ -997,7 +1043,11 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
   ///
   /// [sideBySide] puts the description beside the preview, for a pane too
   /// short to stack them without shrinking the preview to a thumbnail.
-  Widget _buildPreviewPane(BuildContext context, {bool sideBySide = false}) {
+  Widget _buildPreviewPane(
+    BuildContext context, {
+    bool sideBySide = false,
+    bool tight = false,
+  }) {
     final preview = SettingsLivePreview(
       sceneFocus: _scenesFocus,
       onLeaveScenes: _leaveScenes,
@@ -1009,14 +1059,23 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
     );
     Widget inspector({double? height, ScrollPhysics? physics}) => Container(
       height: height,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: EdgeInsets.fromLTRB(
+        tight ? 14 : 20,
+        tight ? 10 : 16,
+        tight ? 14 : 20,
+        tight ? 10 : 16,
+      ),
       decoration: BoxDecoration(
         color: AppColorScheme.surface,
-        borderRadius: AppRadius.circular(18),
+        borderRadius: AppRadius.circular(tight ? 14 : 18),
+        border: Border.all(
+          color: AppColorScheme.onSurface.withValues(alpha: 0.09),
+          width: 1,
+        ),
       ),
       child: SingleChildScrollView(
         physics: physics,
-        child: const SettingsPreviewInspector(),
+        child: SettingsPreviewInspector(compact: tight),
       ),
     );
     if (sideBySide) {
@@ -1033,14 +1092,17 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(child: preview),
-        const SizedBox(height: 16),
+        SizedBox(height: tight ? 10 : 16),
         // A fixed height, so the preview above doesn't resize as
         // descriptions get longer or shorter.
         inspector(
-          height:
-              _inspectorFixedHeight +
-              MediaQuery.textScalerOf(context).scale(_inspectorTextHeight),
-          physics: const NeverScrollableScrollPhysics(),
+          height: tight
+              ? 112.0 + MediaQuery.textScalerOf(context).scale(24.0)
+              : _inspectorFixedHeight +
+                    MediaQuery.textScalerOf(context).scale(
+                      _inspectorTextHeight,
+                    ),
+          physics: tight ? null : const NeverScrollableScrollPhysics(),
         ),
       ],
     );
@@ -1172,18 +1234,37 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
                 children: [
                   topBar,
                   if (canTogglePreview && _compactPreviewExpanded)
-                    ExcludeFocus(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-                        child: SizedBox(
-                          height: previewHeight,
-                          child: _PhoneLivePreview(
-                            hidden: false,
-                            maxPreviewHeight: previewHeight - 46,
-                            onToggle: () {
-                              setState(() => _compactPreviewExpanded = false);
-                            },
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                      child: Container(
+                        height: previewHeight,
+                        padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                        decoration: BoxDecoration(
+                          color: AppColorScheme.surface.withValues(alpha: 0.72),
+                          borderRadius: AppRadius.circular(16),
+                          border: Border.all(
+                            color: AppColorScheme.onSurface.withValues(
+                              alpha: 0.08,
+                            ),
+                            width: 1,
                           ),
+                        ),
+                        child: _PhoneLivePreview(
+                          hidden: false,
+                          maxPreviewHeight: previewHeight - 52,
+                          sceneFocus: _scenesFocus,
+                          onLeaveScenes: _leaveScenes,
+                          onScenesVertical: (isUp) {
+                            if (isUp) {
+                              _pillFocus.requestFocus();
+                            } else {
+                              _enterList();
+                            }
+                            return true;
+                          },
+                          onToggle: () {
+                            setState(() => _compactPreviewExpanded = false);
+                          },
                         ),
                       ),
                     ),
@@ -1195,11 +1276,23 @@ class _SettingsSidePanelState extends ConsumerState<SettingsSidePanel>
                         12,
                         isShort ? 8 : 12,
                       ),
-                      child: ClipRRect(
-                        borderRadius: AppRadius.circular(16),
-                        child: ColoredBox(
-                          color: AppColorScheme.surface,
-                          child: list,
+                      child: DecoratedBox(
+                        position: DecorationPosition.foreground,
+                        decoration: BoxDecoration(
+                          borderRadius: AppRadius.circular(16),
+                          border: Border.all(
+                            color: AppColorScheme.onSurface.withValues(
+                              alpha: 0.09,
+                            ),
+                            width: 1,
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: AppRadius.circular(16),
+                          child: ColoredBox(
+                            color: AppColorScheme.surface,
+                            child: list,
+                          ),
                         ),
                       ),
                     ),
@@ -1295,11 +1388,17 @@ class _PhoneLivePreview extends StatelessWidget {
   final bool hidden;
   final VoidCallback onToggle;
   final double maxPreviewHeight;
+  final FocusNode? sceneFocus;
+  final VoidCallback? onLeaveScenes;
+  final bool Function(bool isUp)? onScenesVertical;
 
   const _PhoneLivePreview({
     required this.hidden,
     required this.onToggle,
     this.maxPreviewHeight = 160,
+    this.sceneFocus,
+    this.onLeaveScenes,
+    this.onScenesVertical,
   });
 
   @override
@@ -1310,15 +1409,22 @@ class _PhoneLivePreview extends StatelessWidget {
     if (controller == null) return const SizedBox.shrink();
     final scenes = SettingsPreviewScenes(
       controller: controller,
+      focusNode: sceneFocus,
+      onExitStart: onLeaveScenes,
+      onVerticalNavigation: onScenesVertical,
       onSceneTap: hidden ? onToggle : null,
-      leading: IconButton(
-        tooltip: AppLocalizations.of(context).settingsLivePreview,
-        isSelected: !hidden,
-        visualDensity: VisualDensity.compact,
-        iconSize: 20,
-        icon: const Icon(Icons.visibility_off_outlined),
-        selectedIcon: const Icon(Icons.visibility_outlined),
-        onPressed: onToggle,
+      leading: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        child: IconButton(
+          tooltip: AppLocalizations.of(context).settingsLivePreview,
+          isSelected: !hidden,
+          visualDensity: VisualDensity.compact,
+          iconSize: 20,
+          icon: const Icon(Icons.visibility_off_outlined),
+          selectedIcon: const Icon(Icons.visibility_outlined),
+          onPressed: onToggle,
+        ),
       ),
     );
     if (hidden) return scenes;
@@ -1341,10 +1447,10 @@ class _PhoneLivePreview extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: const [
                     SettingsLivePreview(showHeader: false),
-                    SizedBox(width: 14),
+                    SizedBox(width: 12),
                     Expanded(
                       child: SingleChildScrollView(
-                        child: SettingsPreviewInspector(),
+                        child: SettingsPreviewInspector(compact: true),
                       ),
                     ),
                   ],

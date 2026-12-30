@@ -3134,24 +3134,17 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       if (!mounted) return;
       // Closing a dialog gives focus back to the button that opened it, so the
       // controls stay up while one is open.
-      if (_routeCovered) {
-        _scheduleHide(delay: hideDelay);
-        return;
-      }
-      // While a controller is walking the OSD buttons, keep the controls up
-      // instead of hiding them from under the focused button. TV keeps its
-      // existing timed hide.
-      final focused = FocusManager.instance.primaryFocus;
-      if (!PlatformDetection.isTV &&
-          _controllerUiActive &&
-          focused != null &&
-          focused != _overlayFocus &&
-          focused != FocusManager.instance.rootScope) {
+      if (_routeCovered || _isSeeking || _subtitleDelayOpen) {
         _scheduleHide(delay: hideDelay);
         return;
       }
       if (!_state.isPlaying && !_hasPausedDescriptionCard) return;
       setState(() => _controlsVisible = false);
+      // Return focus to the player overlay so controller shortcuts (A to
+      // pause, D-pad to seek or reopen OSD) stay active immediately.
+      if (_overlayFocus.canRequestFocus && !_overlayFocus.hasFocus) {
+        _overlayFocus.requestFocus();
+      }
     });
   }
 
@@ -4674,51 +4667,41 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                           child: ColoredBox(color: Colors.black),
                         ),
                       _buildPausedDescriptionOverlay(),
-                      if (_controlsVisible &&
-                          !_isOsdLocked &&
-                          !hideOsdForPreroll)
-                        // Hidden rather than removed while the subtitle delay
-                        // is open, so closing it can hand focus back to the
-                        // button that opened it.
-                        Positioned.fill(
-                          child: _dimForHdr(
-                            Visibility(
-                              visible: !_subtitleDelayOpen,
-                              maintainState: true,
-                              maintainAnimation: true,
-                              maintainSize: true,
-                              maintainFocusability: true,
-                              child: Stack(
-                                children: [
-                                  // The chrome stays in the tree while mpv owns
-                                  // its own window: both native windows are
-                                  // WS_EX_TRANSPARENT, so these widgets are still
-                                  // what gets hit-tested. Only their pixels are
-                                  // re-sent by HdrOverlayCapture.
-                                  if (kidsMode)
-                                    Positioned.fill(child: _buildKidsControls())
-                                  else ...[
-                                    _buildTopOverlay(context),
-                                    if (!PlatformDetection.useLeanbackUi &&
-                                        !_transportDocked &&
-                                        !_partyHoldsStart)
-                                      Positioned.fill(
-                                        top:
-                                            DeviceHinge.laptopFoldY(context) ??
-                                            0,
-                                        child: Center(
-                                          child: _leftToRight(
-                                            _buildCenterTransportControls(),
-                                          ),
+                      Positioned.fill(
+                        child: _dimForHdr(
+                          Visibility(
+                            visible: !_subtitleDelayOpen,
+                            maintainState: true,
+                            maintainAnimation: true,
+                            maintainSize: true,
+                            maintainFocusability: true,
+                            child: _AnimatedPlayerOsd(
+                              visible:
+                                  _controlsVisible &&
+                                  !_isOsdLocked &&
+                                  !hideOsdForPreroll,
+                              kidsMode: kidsMode,
+                              buildKids: _buildKidsControls,
+                              buildTop: () => _buildTopOverlay(context),
+                              buildCenter:
+                                  (!PlatformDetection.useLeanbackUi &&
+                                      !_transportDocked &&
+                                      !_partyHoldsStart)
+                                  ? () => Positioned.fill(
+                                      top:
+                                          DeviceHinge.laptopFoldY(context) ?? 0,
+                                      child: Center(
+                                        child: _leftToRight(
+                                          _buildCenterTransportControls(),
                                         ),
                                       ),
-                                    _buildBottomOverlay(context),
-                                  ],
-                                ],
-                              ),
+                                    )
+                                  : null,
+                              buildBottom: () => _buildBottomOverlay(context),
                             ),
                           ),
                         ),
+                      ),
                       // Above the controls so the dim doesn't cover it.
                       ?_buildPlaybackStatsOverlay(
                         context,
@@ -6214,13 +6197,36 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                                   );
                                   return KeyEventResult.handled;
                                 case LogicalKeyboardKey.arrowUp:
-                                  // The skip button sits just above the
-                                  // seek bar, so Up is how you get back to it.
-                                  _focusTvSkipSegment();
+                                  _scheduleHide();
+                                  if (_isSkipSegmentButtonVisible ||
+                                      _isCinemaSkipVisible) {
+                                    _focusTvSkipSegment();
+                                  } else if (!PlatformDetection.useLeanbackUi &&
+                                      !_transportDocked &&
+                                      _primaryPlayFocus.context != null) {
+                                    _primaryPlayFocus.requestFocus();
+                                  } else {
+                                    _focusTvSkipSegment();
+                                  }
                                   return KeyEventResult.handled;
                                 case LogicalKeyboardKey.arrowDown:
-                                  if (_primaryPlayFocus.context != null) {
+                                  _scheduleHide();
+                                  if (!_transportDocked) {
+                                    if (_tvSecondaryFocus.context != null) {
+                                      _tvSecondaryFocus.requestFocus();
+                                    } else if (_tvSecondaryLastFocus.context !=
+                                        null) {
+                                      _tvSecondaryLastFocus.requestFocus();
+                                    } else if (_primaryPlayFocus.context !=
+                                        null) {
+                                      _primaryPlayFocus.requestFocus();
+                                    }
+                                  } else if (_primaryPlayFocus.context !=
+                                      null) {
                                     _primaryPlayFocus.requestFocus();
+                                  } else if (_tvSecondaryFocus.context !=
+                                      null) {
+                                    _tvSecondaryFocus.requestFocus();
                                   }
                                   return KeyEventResult.handled;
                                 case LogicalKeyboardKey.select:
@@ -6607,16 +6613,30 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
           return KeyEventResult.ignored;
         }
         final key = event.logicalKey;
+        if (key == LogicalKeyboardKey.arrowLeft ||
+            key == LogicalKeyboardKey.arrowRight) {
+          _scheduleHide();
+          return KeyEventResult.ignored;
+        }
         if (key == LogicalKeyboardKey.arrowUp) {
-          _tvSeekbarFocus.requestFocus();
+          _scheduleHide();
+          if (moveDown &&
+              (_isSkipSegmentButtonVisible || _isCinemaSkipVisible)) {
+            _focusTvSkipSegment();
+          } else {
+            _tvSeekbarFocus.requestFocus();
+          }
           return KeyEventResult.handled;
         }
         if (key == LogicalKeyboardKey.arrowDown) {
+          _scheduleHide();
           if (moveDown) {
-            // Down from the centered transport targets the first button in
-            // the strip under the scrub bar. Plain directional traversal
-            // would land on the seek bar instead because it sits between them.
-            if (_tvSecondaryFocus.context != null) {
+            // Center transport sits above the scrub bar, which sits above the
+            // bottom icon strip. Step cleanly downward into the scrub bar
+            // (and a second Down enters the bottom icons directly below it).
+            if (_tvSeekbarFocus.context != null) {
+              _tvSeekbarFocus.requestFocus();
+            } else if (_tvSecondaryFocus.context != null) {
               _tvSecondaryFocus.requestFocus();
             }
           }
@@ -6777,16 +6797,16 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
     }
 
     // Handheld/desktop: give the first and last row buttons real focus
-    // nodes too, so Down from the centered transport has a target and the row
-    // can wrap into the transport at either end.
+    // nodes too, so Down from the seekbar always has a target even when only
+    // one secondary button is visible.
     final first = buttons.indexWhere(_hasOsdFocusTarget);
     if (first < 0) return buttons;
     final last = buttons.lastIndexWhere(_hasOsdFocusTarget);
     final wired = [...buttons];
+    wired[first] = _withOsdFocusNode(wired[first], _tvSecondaryFocus);
     if (first != last) {
-      wired[first] = _withOsdFocusNode(wired[first], _tvSecondaryFocus);
+      wired[last] = _withOsdFocusNode(wired[last], _tvSecondaryLastFocus);
     }
-    wired[last] = _withOsdFocusNode(wired[last], _tvSecondaryLastFocus);
     return wired;
   }
 
@@ -7174,35 +7194,48 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
                 }
                 final key = event.logicalKey;
                 if (key == LogicalKeyboardKey.arrowUp) {
+                  _scheduleHide();
                   _tvSeekbarFocus.requestFocus();
                   return KeyEventResult.handled;
                 }
                 if (key == LogicalKeyboardKey.arrowDown) {
+                  _scheduleHide();
                   return KeyEventResult.handled;
                 }
                 if (key == LogicalKeyboardKey.arrowLeft) {
+                  _scheduleHide();
                   final focused = FocusManager.instance.primaryFocus;
                   final atRowStart = focused == _tvSecondaryFocus;
                   final moved = atRowStart
                       ? false
                       : FocusScope.of(rowContext).previousFocus();
                   if (!moved) {
-                    if (_transportDocked) {
+                    if (_transportDocked &&
+                        _tvTransportLastFocus.context != null) {
                       _tvTransportLastFocus.requestFocus();
-                    } else if (_primaryPlayFocus.context != null) {
-                      _primaryPlayFocus.requestFocus();
+                    } else if (_tvSecondaryLastFocus.context != null) {
+                      _tvSecondaryLastFocus.requestFocus();
                     }
                   }
                   return KeyEventResult.handled;
                 }
                 if (key == LogicalKeyboardKey.arrowRight) {
+                  _scheduleHide();
                   final focused = FocusManager.instance.primaryFocus;
-                  final atRowEnd = focused == _tvSecondaryLastFocus;
+                  final atRowEnd =
+                      focused == _tvSecondaryLastFocus ||
+                      (_tvSecondaryLastFocus.context == null &&
+                          focused == _tvSecondaryFocus);
                   final moved = atRowEnd
                       ? false
                       : FocusScope.of(rowContext).nextFocus();
-                  if (!moved && _tvTransportFirstFocus.context != null) {
-                    _tvTransportFirstFocus.requestFocus();
+                  if (!moved) {
+                    if (_transportDocked &&
+                        _tvTransportFirstFocus.context != null) {
+                      _tvTransportFirstFocus.requestFocus();
+                    } else if (_tvSecondaryFocus.context != null) {
+                      _tvSecondaryFocus.requestFocus();
+                    }
                   }
                   return KeyEventResult.handled;
                 }
@@ -8563,26 +8596,21 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       ),
       menuChildren: [_buildVolumeSliderMenu()],
       builder: (context, controller, child) {
-        return SizedBox(
-          width: extent,
-          height: extent,
-          child: IconButton(
-            tooltip: tooltip,
-            onPressed: () {
-              _showControls();
-              if (controller.isOpen) {
-                controller.close();
-              } else {
-                controller.open();
-              }
-            },
-            icon: AdaptiveIcon(
-              volumeIconFor(_osdVolume),
-              color: Colors.white,
-              size: iconSize,
-            ),
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(),
+        return _OsdIconButton(
+          extent: extent,
+          tooltip: tooltip,
+          onPressed: () {
+            _showControls();
+            if (controller.isOpen) {
+              controller.close();
+            } else {
+              controller.open();
+            }
+          },
+          icon: AdaptiveIcon(
+            volumeIconFor(_osdVolume),
+            color: Colors.white,
+            size: iconSize,
           ),
         );
       },
@@ -9810,6 +9838,148 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen>
       ),
     );
     _showControls();
+  }
+}
+
+/// Smoothly animates the player OSD chrome in and out (fade + subtle slide/scale)
+/// while unmounting the subtree once dismissed so playback carries zero extra
+/// paint cost.
+class _AnimatedPlayerOsd extends StatefulWidget {
+  const _AnimatedPlayerOsd({
+    required this.visible,
+    required this.kidsMode,
+    required this.buildKids,
+    required this.buildTop,
+    required this.buildCenter,
+    required this.buildBottom,
+  });
+
+  final bool visible;
+  final bool kidsMode;
+  final Widget Function() buildKids;
+  final Widget Function() buildTop;
+  final Widget Function()? buildCenter;
+  final Widget Function() buildBottom;
+
+  @override
+  State<_AnimatedPlayerOsd> createState() => _AnimatedPlayerOsdState();
+}
+
+class _AnimatedPlayerOsdState extends State<_AnimatedPlayerOsd>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    value: widget.visible ? 1.0 : 0.0,
+    duration: const Duration(milliseconds: 220),
+    reverseDuration: const Duration(milliseconds: 170),
+  );
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+  late final Animation<double> _centerScale = Tween<double>(
+    begin: 0.94,
+    end: 1.0,
+  ).animate(_opacity);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener(_onStatus);
+  }
+
+  @override
+  void didUpdateWidget(covariant _AnimatedPlayerOsd oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.visible != oldWidget.visible) {
+      if (widget.visible) {
+        _controller.forward();
+      } else {
+        _controller.reverse();
+      }
+    }
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _controller.removeStatusListener(_onStatus);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.visible && _controller.isDismissed) {
+      return const SizedBox.shrink();
+    }
+    if (widget.kidsMode) {
+      final kids = Stack(children: [Positioned.fill(child: widget.buildKids())]);
+      return IgnorePointer(
+        ignoring: !widget.visible,
+        child: ExcludeFocus(
+          excluding: !widget.visible,
+          child: FadeTransition(opacity: _opacity, child: kids),
+        ),
+      );
+    }
+    final top = Stack(children: [widget.buildTop()]);
+    final centerBuilder = widget.buildCenter;
+    final center = centerBuilder != null
+        ? Stack(children: [centerBuilder()])
+        : null;
+    final bottom = Stack(children: [widget.buildBottom()]);
+
+    return IgnorePointer(
+      ignoring: !widget.visible,
+      child: ExcludeFocus(
+        excluding: !widget.visible,
+        child: AnimatedBuilder(
+          animation: _opacity,
+          builder: (context, _) {
+            final t = _opacity.value;
+            return Stack(
+              children: [
+                // Top bar glides subtly down from the top edge on enter.
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, -10.0 * (1.0 - t)),
+                      child: top,
+                    ),
+                  ),
+                ),
+                if (center != null)
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: t,
+                      child: Transform.scale(
+                        scale: _centerScale.value,
+                        child: center,
+                      ),
+                    ),
+                  ),
+                // Bottom scrub bar and icon strip glide subtly up on enter.
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: t,
+                    child: Transform.translate(
+                      offset: Offset(0, 14.0 * (1.0 - t)),
+                      child: bottom,
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 }
 

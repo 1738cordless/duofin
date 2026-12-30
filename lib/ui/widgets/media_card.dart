@@ -856,6 +856,21 @@ class _CardImage extends StatelessWidget {
   /// ring, which reads as the image escaping its rounded container.
   static const _focusRingInset = 5.0;
 
+  /// Computes a concentric outer radius for the focus ring so rounded corners
+  /// expand smoothly while sharp/square corners stay crisp instead of bending
+  /// into unexpected rounded outlines.
+  static BorderRadius _concentricRingRadius(BorderRadius base, double inset) {
+    Radius expand(Radius r) => (r.x <= 0 && r.y <= 0)
+        ? Radius.zero
+        : Radius.elliptical(r.x + inset, r.y + inset);
+    return BorderRadius.only(
+      topLeft: expand(base.topLeft),
+      topRight: expand(base.topRight),
+      bottomLeft: expand(base.bottomLeft),
+      bottomRight: expand(base.bottomRight),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final radius = isCircular ? 999.0 : 8.0;
@@ -866,6 +881,9 @@ class _CardImage extends StatelessWidget {
             ? Colors.white
             : Theme.of(context).colorScheme.primary);
     final borders = ThemeRegistry.active.borders;
+    final ringRadius = isCircular
+        ? AppRadius.circular(radius + _focusRingInset)
+        : _concentricRingRadius(borders.cardRadius, _focusRingInset);
     final hasGlowLayer =
         !suppressFocusBorder &&
         borders.focusGlow.isNotEmpty &&
@@ -900,10 +918,7 @@ class _CardImage extends StatelessWidget {
                   curve: focusCurve,
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: isCircular
-                          ? AppRadius.circular(radius + _focusRingInset)
-                          : borders.cardRadius +
-                                AppRadius.circular(_focusRingInset),
+                      borderRadius: ringRadius,
                       boxShadow: borders.focusGlow,
                     ),
                   ),
@@ -1113,16 +1128,14 @@ class _CardImage extends StatelessWidget {
                   curve: focusCurve,
                   child: Container(
                     decoration: BoxDecoration(
-                      borderRadius: isCircular
-                          ? AppRadius.circular(radius + _focusRingInset)
-                          : borders.cardRadius +
-                                AppRadius.circular(_focusRingInset),
+                      borderRadius: ringRadius,
                       border: Border.fromBorderSide(
                         borders.focusBorder.copyWith(
                           color: borderColor,
                           // Cards never draw thinner than the 3 px ring they
                           // always had.
                           width: math.max(3.0, borders.focusBorder.width),
+                          strokeAlign: BorderSide.strokeAlignInside,
                         ),
                       ),
                     ),

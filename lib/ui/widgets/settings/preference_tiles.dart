@@ -131,11 +131,11 @@ Widget buildSettingsLeadingIconShell(
     width: _kSettingsIconShellSize,
     height: _kSettingsIconShellSize,
     decoration: BoxDecoration(
-      color: AppColorScheme.accent.withValues(alpha: focused ? 0.22 : 0.14),
-      borderRadius: AppRadius.circular(14),
+      color: AppColorScheme.accent.withValues(alpha: focused ? 0.24 : 0.13),
+      borderRadius: AppRadius.circular(12),
       border: Border.fromBorderSide(
         borderTokens.chipBorder.copyWith(
-          color: AppColorScheme.accent.withValues(alpha: focused ? 0.64 : 0.42),
+          color: AppColorScheme.accent.withValues(alpha: focused ? 0.58 : 0.28),
           width: 1,
         ),
       ),
@@ -197,32 +197,30 @@ BoxDecoration _settingsTileDecoration(
   final borderTokens = ThemeRegistry.active.borders;
   final baseBorder = borderTokens.cardBorder.color;
   final unfocusedBorderColor = baseBorder.a == 0
-      ? AppColorScheme.onSurface.withValues(alpha: 0.16)
-      : baseBorder.withValues(alpha: 0.55);
+      ? AppColorScheme.onSurface.withValues(alpha: 0.08)
+      : baseBorder.withValues(alpha: 0.35);
 
   return BoxDecoration(
     color: focused
         ? AppColorScheme.buttonFocused
-        : colorScheme.surfaceContainerLow.withValues(alpha: 0.82),
+        : colorScheme.surfaceContainerLow.withValues(alpha: 0.72),
     borderRadius: AppRadius.circular(_kSettingsTileRadius),
     border: Border.fromBorderSide(
       (focused ? borderTokens.focusBorder : borderTokens.cardBorder).copyWith(
         color: focused
-            ? AppColorScheme.accent.withValues(alpha: 0.72)
+            ? AppColorScheme.accent.withValues(alpha: 0.92)
             : unfocusedBorderColor,
-        width: 1.0,
+        width: focused ? 2.0 : 1.0,
       ),
     ),
     boxShadow: focused
-        ? (borderTokens.focusGlow.isNotEmpty
-              ? borderTokens.focusGlow
-              : [
-                  BoxShadow(
-                    color: AppColorScheme.accent.withValues(alpha: 0.22),
-                    blurRadius: 14,
-                    spreadRadius: 0.5,
-                  ),
-                ])
+        ? [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.24),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ]
         : null,
   );
 }
@@ -237,9 +235,9 @@ Widget buildSettingsSelectionBubble(
   final invert = focused && settingsTileInvertsOnFocus;
   // ListTile hands its trailing whatever width it asks for and leaves the
   // title the rest, so an uncapped long label crushes the title to a sliver.
-  final maxBubbleWidth = (MediaQuery.sizeOf(context).width * 0.42).clamp(
-    120.0,
-    280.0,
+  final maxBubbleWidth = (MediaQuery.sizeOf(context).width * 0.36).clamp(
+    88.0,
+    220.0,
   );
   return Container(
     constraints: BoxConstraints(maxWidth: maxBubbleWidth),

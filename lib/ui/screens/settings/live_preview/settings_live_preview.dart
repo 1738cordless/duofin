@@ -514,35 +514,43 @@ class SettingsPreviewScenes extends StatelessWidget {
     if (PlatformDetection.useLeanbackUi && focusNode == null) {
       pills = ExcludeFocus(child: pills);
     }
-    return Row(
-      children: [
-        if (leading case final leading?) ...[
-          leading,
-          const SizedBox(width: 6),
-        ] else ...[
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColorScheme.accent,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            l10n.settingsLivePreview.toUpperCase(),
-            maxLines: 1,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
-              color: AppColorScheme.onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-          const SizedBox(width: 12),
-        ],
-        Expanded(child: pills),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showLabel = leading == null && constraints.maxWidth >= 360;
+        return Row(
+          children: [
+            if (leading case final leading?) ...[
+              leading,
+              const SizedBox(width: 6),
+            ] else ...[
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColorScheme.accent,
+                ),
+              ),
+              if (showLabel) ...[
+                const SizedBox(width: 8),
+                Text(
+                  l10n.settingsLivePreview.toUpperCase(),
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                    color: AppColorScheme.onSurface.withValues(alpha: 0.6),
+                  ),
+                ),
+                const SizedBox(width: 12),
+              ] else
+                const SizedBox(width: 8),
+            ],
+            Expanded(child: pills),
+          ],
+        );
+      },
     );
   }
 }
@@ -552,7 +560,9 @@ class SettingsPreviewScenes extends StatelessWidget {
 /// offers with the saved one and the one being tried. A category has no place
 /// of its own, so it gets its description instead.
 class SettingsPreviewInspector extends StatelessWidget {
-  const SettingsPreviewInspector({super.key});
+  final bool compact;
+
+  const SettingsPreviewInspector({super.key, this.compact = false});
 
   @override
   Widget build(BuildContext context) {
@@ -624,29 +634,33 @@ class SettingsPreviewInspector extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: compact ? 4 : 8),
         ],
         Text(
           entry.title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 19,
+            fontSize: compact ? 15 : 19,
             fontWeight: FontWeight.w600,
             color: AppColorScheme.onSurface,
           ),
         ),
         if (detail != null && detail.isNotEmpty) ...[
-          const SizedBox(height: 4),
+          SizedBox(height: compact ? 2 : 4),
           Text(
             detail,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 13.5, height: 1.4, color: muted),
+            style: TextStyle(
+              fontSize: compact ? 12 : 13.5,
+              height: compact ? 1.3 : 1.4,
+              color: muted,
+            ),
           ),
         ],
         if (entry.options.isNotEmpty && entry.options.length <= 8) ...[
-          const SizedBox(height: 12),
+          SizedBox(height: compact ? 8 : 12),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(

@@ -874,6 +874,7 @@ class HomeRowListState extends State<HomeRowList>
   final Map<String, GlobalKey> _rowContainerKeys = {};
   final Map<String, ScrollController> _rowHorizontalControllers = {};
   final Map<String, RowGlide> _rowGlides = {};
+  Timer? _v2FocusWorkTimer;
   final Map<String, double> _rowHorizontalOffsetsById = {};
 
   /// Each row's width and card count when the fill check last asked it for
@@ -1746,6 +1747,7 @@ class HomeRowListState extends State<HomeRowList>
           _previousFocusContentFromNavbarCallback;
     }
     _scrollIdleTimer?.cancel();
+    _v2FocusWorkTimer?.cancel();
     _activeFocusedRowNotifier.removeListener(_updateIsScrolledToTop);
     _mediaBarFocusNode.removeListener(_updateIsScrolledToTop);
     _mediaBarFocusNode.dispose();
@@ -1780,6 +1782,7 @@ class HomeRowListState extends State<HomeRowList>
     _isBackgrounded = isBackground;
     if (isBackground) {
       _rowPrefetchDebounce?.cancel();
+      _v2FocusWorkTimer?.cancel();
       _finishSharedPreview(releaseResources: true);
     }
   }
@@ -4542,6 +4545,7 @@ class HomeRowListState extends State<HomeRowList>
     }
 
     _scrollIdleTimer?.cancel();
+    _v2FocusWorkTimer?.cancel();
     _scrollIdleTimer = Timer(
       Duration(
         milliseconds: isMouseScroll || _scrollController.glideTarget != null
@@ -6667,14 +6671,18 @@ class HomeRowListState extends State<HomeRowList>
             if (isCarousel) _carouselIndex(row.id).value = index;
             if (phoneKeyboard) _setGrownV2Row(row.id);
             if (isRowsV2 && !row.isAudio && !isModernMyMediaStatic) {
-              _primeV2FocusedRatings(item);
-              _prefetchV2FocusNeighbors(
-                row: row,
-                focusedIndex: index,
-                v2ImageHeight: v2ImageHeight,
-                v2FocusedWidth: v2FocusedWidth,
-                useSeriesThumbs: useSeriesThumbs,
-              );
+              _v2FocusWorkTimer?.cancel();
+              _v2FocusWorkTimer = Timer(const Duration(milliseconds: 140), () {
+                if (!mounted) return;
+                _primeV2FocusedRatings(item);
+                _prefetchV2FocusNeighbors(
+                  row: row,
+                  focusedIndex: index,
+                  v2ImageHeight: v2ImageHeight,
+                  v2FocusedWidth: v2FocusedWidth,
+                  useSeriesThumbs: useSeriesThumbs,
+                );
+              });
             }
             unawaited(
               _revealAndScrollToPinnedInfo(ignoreScrollCooldown: forceReveal),

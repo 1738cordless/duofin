@@ -137,8 +137,10 @@ class AppTheme {
       scaffoldBackgroundColor: c.background,
       // Material widgets' own focus wash follows the DuoFin theme accent, so
       // it never falls back to Flutter's untinted default while a controller
-      // or keyboard is navigating.
-      focusColor: c.accent.withValues(alpha: 0.20),
+      // Interactive widgets draw their own crisp focus rings; keep Material's
+      // fallback focus overlay transparent so non-custom elements don't get
+      // unwanted rectangular focus washes or double-outlines.
+      focusColor: Colors.transparent,
       textSelectionTheme: TextSelectionThemeData(
         selectionColor: c.accent.withValues(alpha: 0.40),
         selectionHandleColor: c.accent,
